@@ -53,9 +53,14 @@ export const INFO_TEXTS = {
     ],
   },
   impressum: {
-    title: 'Impressum',
-    body: ['Abroadly · Auslandssemester & Studienstart.', 'Angaben gemäß § 5 DDG (Anbieter, Anschrift, Kontakt, Vertretungsberechtigte) werden vom Betreiber hier ergänzt.'],
-  },
+  title: 'Impressum',
+  body: [
+    'Abroadly · Auslandssemester & Studienstart.',
+    'Abroadly ist ein studentisches Projekt, das im Rahmen eines Hochschulprojekts entwickelt wurde und Informationen rund um das Thema Auslandssemester und Studienstart bereitstellt.',
+    'Bei Fragen, Anmerkungen oder sonstigen Anliegen zum Projekt wenden Sie sich gerne an Prof. Feierabend.',
+    'Kontakt: David.Feierabend@Reutlingen-University.DE oder an das Projektteam unter Rafael.Riesle@Student.Reutlingen-University.DE',
+  ],
+},
 } satisfies Record<string, { title: string; body: string[]; button?: string }>;
 
 export type InfoKey = keyof typeof INFO_TEXTS;

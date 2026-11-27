@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'reac
 import { Icon, PlaneGlyph, type IconName } from '../components/Icon';
 import { Orb } from '../components/Layout';
 import { Checkbox, Field, Hero, PasswordInput, PrimaryButton, TextInput } from '../components/ui';
+import { LANGUAGES, tr, useI18n } from '../i18n';
 import { supabaseConfigured } from '../lib/backend';
 import { persistentStorageAvailable } from '../lib/backend/local';
 import { BackendError } from '../lib/backend/types';
@@ -9,10 +10,35 @@ import { useRouter } from '../lib/router';
 import { passwordChecks, validateEmail, validateMatrikel, validatePassword, validateRequired } from '../lib/validation';
 import { InfoSheet } from '../sheets/Sheets';
 import { useAuth } from '../state/auth';
+import { useConsent } from '../state/consent';
 import { useUi } from '../state/ui';
 
 function errorText(e: unknown) {
-  return e instanceof BackendError ? e.message : 'Das hat leider nicht geklappt. Bitte versuche es erneut.';
+  return e instanceof BackendError ? e.message : tr('Das hat leider nicht geklappt. Bitte versuche es erneut.');
+}
+
+/** Kompakter Sprachumschalter (DE | EN) für die Seiten vor dem Login. */
+export function LanguageSwitch() {
+  const { lang, setLang, t } = useI18n();
+  return (
+    <div role="radiogroup" aria-label={t('Sprache')} className="flex items-center gap-1 rounded-[18px] border border-white/16 bg-white/7 p-[3px] backdrop-blur-[12px]">
+      <Icon name="globe" size={16} className="ml-[6px] text-muted" />
+      {LANGUAGES.map((l) => (
+        <button
+          key={l.value}
+          type="button"
+          role="radio"
+          aria-checked={lang === l.value}
+          aria-label={l.label}
+          title={l.label}
+          onClick={() => setLang(l.value)}
+          className={`h-[30px] cursor-pointer rounded-[15px] px-3 text-[12.5px] font-semibold transition-colors ${lang === l.value ? 'bg-glow/20 text-glow' : 'text-white/70 hover:text-white'}`}
+        >
+          {l.short}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function Brand() {
@@ -23,7 +49,7 @@ export function Brand() {
       </span>
       <span className="flex flex-col gap-px">
         <span className="text-[15px] font-medium tracking-[0.9px] text-white">ABROADLY</span>
-        <span className="text-[11.5px] text-white/60">Your Semester Abroad, Simplified</span>
+        <span className="text-[11.5px] text-white/60">Your Semester Abroad, Simplified.</span>
       </span>
     </div>
   );
@@ -31,19 +57,27 @@ export function Brand() {
 
 function AuthLayout({ children }: { children: ReactNode }) {
   const { openSheet } = useUi();
+  const { reopen } = useConsent();
+  const { t } = useI18n();
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip">
       <main className="relative z-10 mx-auto flex w-full max-w-[440px] flex-1 flex-col gap-5 px-6 pb-[150px] pt-[max(28px,calc(env(safe-area-inset-top)+20px))] md:max-w-[480px] md:pt-12">
-        <Brand />
+        <div className="flex items-center justify-between gap-3">
+          <Brand />
+          <LanguageSwitch />
+        </div>
         {children}
         <footer className="mt-auto flex flex-col items-center gap-1 pt-2">
-          <p className="text-center text-[11.5px] text-white/45">Auslandssemester &amp; Studienstart · Abroadly</p>
-          <div className="flex gap-[14px] text-[12px] font-medium text-glow">
+          <p className="text-center text-[11.5px] text-white/45">{t('Auslandssemester & Studienstart · Abroadly')}</p>
+          <div className="flex flex-wrap justify-center gap-[14px] text-[12px] font-medium text-glow">
             <button type="button" className="cursor-pointer hover:underline" onClick={() => openSheet(<InfoSheet k="datenschutz" />)}>
-              Datenschutz
+              {t('Datenschutz')}
             </button>
             <button type="button" className="cursor-pointer hover:underline" onClick={() => openSheet(<InfoSheet k="impressum" />)}>
-              Impressum
+              {t('Impressum')}
+            </button>
+            <button type="button" className="cursor-pointer hover:underline" onClick={reopen}>
+              {t('Cookie-Einstellungen')}
             </button>
           </div>
         </footer>
@@ -70,7 +104,7 @@ function DemoNotice() {
       <div role="alert" className="flex gap-[10px] rounded-[16px] border border-danger/50 bg-danger/10 p-3">
         <Icon name="alert" size={18} className="mt-[1px] shrink-0 text-danger" />
         <p className="text-[12.5px] leading-[18px] text-white/80">
-          Dein Browser blockiert in dieser Ansicht das Speichern. Deine Eingaben gehen beim Schließen verloren. Öffne die App am besten direkt im Browser.
+          {tr('Dein Browser blockiert in dieser Ansicht das Speichern. Deine Eingaben gehen beim Schließen verloren. Öffne die App am besten direkt im Browser.')}
         </p>
       </div>
     );
@@ -81,6 +115,7 @@ function DemoNotice() {
 export function LoginScreen() {
   const { signIn, backend } = useAuth();
   const { navigate } = useRouter();
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
@@ -90,7 +125,7 @@ export function LoginScreen() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const errs = { email: validateEmail(email), password: password ? null : 'Bitte gib dein Passwort ein.' };
+    const errs = { email: validateEmail(email), password: password ? null : t('Bitte gib dein Passwort ein.') };
     setErrors(errs);
     setFormError(null);
     if (errs.email || errs.password) return;
@@ -106,38 +141,38 @@ export function LoginScreen() {
   };
 
   const features: { icon: IconName; label: string }[] = [
-    { icon: 'user', label: 'Profil & Favoriten bearbeiten' },
-    { icon: 'file', label: 'Dokumente & Unterlagen' },
-    { icon: 'flag', label: 'Bewerbungsfortschritt' },
+    { icon: 'user', label: t('Profil & Favoriten bearbeiten') },
+    { icon: 'file', label: t('Dokumente & Unterlagen') },
+    { icon: 'flag', label: t('Bewerbungsfortschritt') },
   ];
 
   return (
     <AuthLayout>
-      <Hero eyebrow="Dein Abroadly-Profil" title="Willkommen zurück bei Abroadly" subtitle="Melde dich an, um dein Profil, deine Unterlagen und deinen Zeitstrahl fortzusetzen." size={34} />
+      <Hero eyebrow={t('Dein Abroadly-Profil')} title={t('Willkommen zurück bei Abroadly')} subtitle={t('Melde dich an, um dein Profil, deine Unterlagen und deinen Zeitstrahl fortzusetzen.')} size={34} />
       <form onSubmit={submit} noValidate className="glass flex flex-col gap-4 rounded-[24px] p-[18px]">
         <FormError message={formError} />
-        <Field label="E-Mail-Adresse" htmlFor="login-email" error={errors.email}>
-          <TextInput id="login-email" type="email" autoComplete="email" inputMode="email" placeholder="Deine E-Mail-Adresse" value={email} invalid={!!errors.email} onChange={(e) => setEmail(e.target.value)} />
+        <Field label={t('E-Mail-Adresse')} htmlFor="login-email" error={errors.email}>
+          <TextInput id="login-email" type="email" autoComplete="email" inputMode="email" placeholder={t('Deine E-Mail-Adresse')} value={email} invalid={!!errors.email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
-        <Field label="Passwort" htmlFor="login-pw" error={errors.password}>
-          <PasswordInput id="login-pw" autoComplete="current-password" placeholder="Dein Passwort" value={password} invalid={!!errors.password} onChange={(e) => setPassword(e.target.value)} />
+        <Field label={t('Passwort')} htmlFor="login-pw" error={errors.password}>
+          <PasswordInput id="login-pw" autoComplete="current-password" placeholder={t('Dein Passwort')} value={password} invalid={!!errors.password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <div className="flex items-center gap-2">
           <div className="flex-1">
-            <Checkbox checked={remember} onChange={setRemember} label="Angemeldet bleiben" />
+            <Checkbox checked={remember} onChange={setRemember} label={t('Angemeldet bleiben')} />
           </div>
           <button type="button" onClick={() => navigate('passwort-vergessen')} className="cursor-pointer text-[13.5px] font-semibold text-glow hover:underline">
-            Passwort vergessen?
+            {t('Passwort vergessen?')}
           </button>
         </div>
         <PrimaryButton type="submit" loading={busy || !backend}>
-          Anmelden
+          {t('Anmelden')}
         </PrimaryButton>
       </form>
       <p className="flex items-center justify-center gap-[6px] text-[14px]">
-        <span className="text-white/70">Noch kein Konto?</span>
+        <span className="text-white/70">{t('Noch kein Konto?')}</span>
         <button type="button" onClick={() => navigate('registrieren')} className="cursor-pointer font-semibold text-glow hover:underline">
-          Registrieren
+          {t('Registrieren')}
         </button>
       </p>
       <div className="flex flex-col gap-3 rounded-[22px] border border-white/12 bg-white/5 p-4 backdrop-blur-[12px]">
@@ -152,7 +187,7 @@ export function LoginScreen() {
       </div>
       <div className="flex gap-[10px] rounded-[16px] bg-glow/7 p-3">
         <Icon name="info" size={18} className="mt-[1px] text-glow-soft" />
-        <p className="text-[12.5px] leading-[18px] text-white/70">Auf einem gemeinsam genutzten Gerät? Lass „Angemeldet bleiben“ deaktiviert und melde dich nach der Nutzung bei Abroadly ab.</p>
+        <p className="text-[12.5px] leading-[18px] text-white/70">{t('Auf einem gemeinsam genutzten Gerät? Lass „Angemeldet bleiben“ deaktiviert und melde dich nach der Nutzung bei Abroadly ab.')}</p>
       </div>
       <DemoNotice />
     </AuthLayout>
@@ -164,6 +199,7 @@ export function RegisterScreen() {
   const { signUp, backend } = useAuth();
   const { navigate } = useRouter();
   const { toast } = useUi();
+  const { t } = useI18n();
   const [f, setF] = useState({ firstName: '', lastName: '', matrikel: '', email: '', password: '', password2: '' });
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -174,12 +210,12 @@ export function RegisterScreen() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string | null> = {
-      firstName: validateRequired(f.firstName, 'deinen Vornamen'),
-      lastName: validateRequired(f.lastName, 'deinen Nachnamen'),
+      firstName: validateRequired(f.firstName, 'Bitte gib deinen Vornamen ein.'),
+      lastName: validateRequired(f.lastName, 'Bitte gib deinen Nachnamen ein.'),
       matrikel: validateMatrikel(f.matrikel),
       email: validateEmail(f.email),
       password: validatePassword(f.password),
-      password2: !f.password2 ? 'Bitte bestätige dein Passwort.' : f.password2 !== f.password ? 'Die Passwörter stimmen nicht überein.' : null,
+      password2: !f.password2 ? t('Bitte bestätige dein Passwort.') : f.password2 !== f.password ? t('Die Passwörter stimmen nicht überein.') : null,
     };
     setErrors(errs);
     setFormError(null);
@@ -193,7 +229,7 @@ export function RegisterScreen() {
       const res = await signUp({ email: f.email, password: f.password, firstName: f.firstName, lastName: f.lastName, matrikel: f.matrikel }, true);
       if (res.needsConfirmation) setSentTo(f.email.trim());
       else {
-        toast('Dein Abroadly-Konto wurde erstellt.');
+        toast(t('Dein Abroadly-Konto wurde erstellt.'));
         navigate('intro', { replace: true });
       }
     } catch (err) {
@@ -206,8 +242,8 @@ export function RegisterScreen() {
   if (sentTo) {
     return (
       <AuthLayout>
-        <Hero eyebrow="Neu bei Abroadly" title="Bitte bestätige deine E-Mail-Adresse" subtitle={`Wir haben einen Bestätigungslink an ${sentTo} gesendet. Öffne ihn, um dein Konto zu aktivieren – danach kannst du dich anmelden.`} size={34} />
-        <PrimaryButton onClick={() => navigate('login', { replace: true })}>Zum Login</PrimaryButton>
+        <Hero eyebrow={t('Neu bei Abroadly')} title={t('Bitte bestätige deine E-Mail-Adresse')} subtitle={t('Wir haben einen Bestätigungslink an {email} gesendet. Öffne ihn, um dein Konto zu aktivieren – danach kannst du dich anmelden.', { email: sentTo })} size={34} />
+        <PrimaryButton onClick={() => navigate('login', { replace: true })}>{t('Zum Login')}</PrimaryButton>
       </AuthLayout>
     );
   }
@@ -215,29 +251,29 @@ export function RegisterScreen() {
   const checks = passwordChecks(f.password);
   return (
     <AuthLayout>
-      <Hero eyebrow="Neu bei Abroadly" title="Abroadly-Konto erstellen" subtitle="Registriere dich und verwalte Auslandssemester und Studienstart in einem Konto." size={34} />
-      <p className="text-[12px] text-white/65">Alle mit * markierten Felder sind Pflichtfelder.</p>
+      <Hero eyebrow={t('Neu bei Abroadly')} title={t('Abroadly-Konto erstellen')} subtitle={t('Registriere dich und verwalte Auslandssemester und Studienstart in einem Konto.')} size={34} />
+      <p className="text-[12px] text-white/65">{t('Alle mit * markierten Felder sind Pflichtfelder.')}</p>
       <form onSubmit={submit} noValidate className="glass flex flex-col gap-4 rounded-[24px] p-[18px]">
         <FormError message={formError} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Vorname *" htmlFor="reg-firstName" error={errors.firstName}>
-            <TextInput id="reg-firstName" autoComplete="given-name" placeholder="Dein Vorname" value={f.firstName} invalid={!!errors.firstName} onChange={set('firstName')} />
+          <Field label={t('Vorname *')} htmlFor="reg-firstName" error={errors.firstName}>
+            <TextInput id="reg-firstName" autoComplete="given-name" placeholder={t('Dein Vorname')} value={f.firstName} invalid={!!errors.firstName} onChange={set('firstName')} />
           </Field>
-          <Field label="Nachname *" htmlFor="reg-lastName" error={errors.lastName}>
-            <TextInput id="reg-lastName" autoComplete="family-name" placeholder="Dein Nachname" value={f.lastName} invalid={!!errors.lastName} onChange={set('lastName')} />
+          <Field label={t('Nachname *')} htmlFor="reg-lastName" error={errors.lastName}>
+            <TextInput id="reg-lastName" autoComplete="family-name" placeholder={t('Dein Nachname')} value={f.lastName} invalid={!!errors.lastName} onChange={set('lastName')} />
           </Field>
         </div>
-        <Field label="Matrikelnummer *" htmlFor="reg-matrikel" error={errors.matrikel}>
-          <TextInput id="reg-matrikel" inputMode="numeric" placeholder="Deine Matrikelnummer" value={f.matrikel} invalid={!!errors.matrikel} onChange={set('matrikel')} />
+        <Field label={t('Matrikelnummer *')} htmlFor="reg-matrikel" error={errors.matrikel}>
+          <TextInput id="reg-matrikel" inputMode="numeric" placeholder={t('Deine Matrikelnummer')} value={f.matrikel} invalid={!!errors.matrikel} onChange={set('matrikel')} />
         </Field>
-        <Field label="E-Mail-Adresse *" htmlFor="reg-email" error={errors.email} hint="Verwende eine E-Mail-Adresse, auf die du regelmäßig zugreifen kannst.">
-          <TextInput id="reg-email" type="email" autoComplete="email" inputMode="email" placeholder="Deine E-Mail-Adresse" value={f.email} invalid={!!errors.email} onChange={set('email')} />
+        <Field label={t('E-Mail-Adresse *')} htmlFor="reg-email" error={errors.email} hint={t('Verwende eine E-Mail-Adresse, auf die du regelmäßig zugreifen kannst.')}>
+          <TextInput id="reg-email" type="email" autoComplete="email" inputMode="email" placeholder={t('Deine E-Mail-Adresse')} value={f.email} invalid={!!errors.email} onChange={set('email')} />
         </Field>
-        <Field label="Passwort *" htmlFor="reg-password" error={errors.password} hint="Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben sowie mindestens einer Zahl.">
-          <PasswordInput id="reg-password" autoComplete="new-password" placeholder="Passwort festlegen" value={f.password} invalid={!!errors.password} onChange={set('password')} />
+        <Field label={t('Passwort *')} htmlFor="reg-password" error={errors.password} hint={t('Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben sowie mindestens einer Zahl.')}>
+          <PasswordInput id="reg-password" autoComplete="new-password" placeholder={t('Passwort festlegen')} value={f.password} invalid={!!errors.password} onChange={set('password')} />
         </Field>
         {f.password ? (
-          <ul className="-mt-2 flex flex-wrap gap-x-3 gap-y-1" aria-label="Passwort-Anforderungen">
+          <ul className="-mt-2 flex flex-wrap gap-x-3 gap-y-1" aria-label={t('Passwort-Anforderungen')}>
             {checks.map((c) => (
               <li key={c.label} className={`flex items-center gap-1 text-[11.5px] ${c.ok ? 'text-glow' : 'text-white/50'}`}>
                 <Icon name={c.ok ? 'check' : 'x'} size={c.ok ? 9 : 11} />
@@ -246,12 +282,12 @@ export function RegisterScreen() {
             ))}
           </ul>
         ) : null}
-        <Field label="Passwort bestätigen *" htmlFor="reg-password2" error={errors.password2}>
-          <PasswordInput id="reg-password2" autoComplete="new-password" placeholder="Passwort erneut eingeben" value={f.password2} invalid={!!errors.password2} onChange={set('password2')} />
+        <Field label={t('Passwort bestätigen *')} htmlFor="reg-password2" error={errors.password2}>
+          <PasswordInput id="reg-password2" autoComplete="new-password" placeholder={t('Passwort erneut eingeben')} value={f.password2} invalid={!!errors.password2} onChange={set('password2')} />
         </Field>
-        <p className="text-[12px] leading-[16px] text-white/55">Deine Angaben werden für dein Konto und das Bewerbungsverfahren verarbeitet. Informationen zu Verarbeitung und Rechten findest du in den Datenschutzhinweisen.</p>
+        <p className="text-[12px] leading-[16px] text-white/55">{t('Deine Angaben werden für dein Konto und das Bewerbungsverfahren verarbeitet. Informationen zu Verarbeitung und Rechten findest du in den Datenschutzhinweisen.')}</p>
         <PrimaryButton type="submit" loading={busy || !backend}>
-          Konto erstellen
+          {t('Konto erstellen')}
         </PrimaryButton>
       </form>
       <BackToLogin />
@@ -264,7 +300,7 @@ function BackToLogin() {
   const { navigate } = useRouter();
   return (
     <button type="button" onClick={() => navigate('login')} className="flex cursor-pointer items-center justify-center gap-2 self-center text-[14px] font-semibold text-glow hover:underline">
-      <Icon name="arrow-left" size={16} /> Zurück zum Login
+      <Icon name="arrow-left" size={16} /> {tr('Zurück zum Login')}
     </button>
   );
 }
@@ -272,6 +308,7 @@ function BackToLogin() {
 // ---------------------------------------------------------------------------
 export function ResetPasswordScreen() {
   const { requestPasswordReset, backend } = useAuth();
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -285,7 +322,7 @@ export function ResetPasswordScreen() {
     setFormError(null);
     if (err) return;
     if (backend?.mode === 'local') {
-      setFormError('Diese Demo speichert Konten nur in deinem Browser und kann keine E-Mails versenden. Für Passwort-Reset per E-Mail musst du Supabase auf Netlify verbinden.');
+      setFormError(t('Diese Demo speichert Konten nur in deinem Browser und kann keine E-Mails versenden. Für Passwort-Reset per E-Mail musst du Supabase auf Netlify verbinden.'));
       return;
     }
     setBusy(true);
@@ -301,22 +338,22 @@ export function ResetPasswordScreen() {
 
   return (
     <AuthLayout>
-      <Hero eyebrow="Dein Abroadly-Profil" title="Passwort zurücksetzen" subtitle="Gib die E-Mail-Adresse deines Abroadly-Kontos ein. Du kannst einen Link anfordern, um ein neues Passwort festzulegen." size={34} />
+      <Hero eyebrow={t('Dein Abroadly-Profil')} title={t('Passwort zurücksetzen')} subtitle={t('Gib die E-Mail-Adresse deines Abroadly-Kontos ein. Du kannst einen Link anfordern, um ein neues Passwort festzulegen.')} size={34} />
       {backend?.mode === 'local' && (
         <div role="alert" className="flex gap-[10px] rounded-[16px] border border-danger/50 bg-danger/10 p-3">
           <Icon name="alert" size={18} className="mt-[1px] shrink-0 text-danger" />
           <p className="text-[12.5px] leading-[18px] text-white/80">
-            Demo-Modus aktiv: Konten liegen nur in diesem Browser. E-Mails können hier nicht versendet werden. Richte Supabase und den E-Mail-Versand ein, um Passwörter zurückzusetzen.
+            {t('Demo-Modus aktiv: Konten liegen nur in diesem Browser. E-Mails können hier nicht versendet werden. Richte Supabase und den E-Mail-Versand ein, um Passwörter zurückzusetzen.')}
           </p>
         </div>
       )}
       <form onSubmit={submit} noValidate className="glass flex flex-col gap-4 rounded-[24px] p-[18px]">
         <FormError message={formError} />
-        <Field label="E-Mail-Adresse" htmlFor="reset-email" error={error} hint="Verwende die E-Mail-Adresse, mit der du dein Abroadly-Konto erstellt hast.">
-          <TextInput id="reset-email" type="email" autoComplete="email" inputMode="email" placeholder="Deine Abroadly-E-Mail" value={email} invalid={!!error} onChange={(e) => setEmail(e.target.value)} />
+        <Field label={t('E-Mail-Adresse')} htmlFor="reset-email" error={error} hint={t('Verwende die E-Mail-Adresse, mit der du dein Abroadly-Konto erstellt hast.')}>
+          <TextInput id="reset-email" type="email" autoComplete="email" inputMode="email" placeholder={t('Deine Abroadly-E-Mail')} value={email} invalid={!!error} onChange={(e) => setEmail(e.target.value)} />
         </Field>
         <PrimaryButton type="submit" loading={busy || !backend} disabled={backend?.mode === 'local'}>
-          {sent ? 'Link erneut anfordern' : 'Link anfordern'}
+          {sent ? t('Link erneut anfordern') : t('Link anfordern')}
         </PrimaryButton>
       </form>
       <div className={`flex gap-3 rounded-[20px] border-[1.5px] p-4 ${sent ? 'border-glow/80 bg-glow/12 shadow-[0_0_16px_rgba(94,226,168,0.25)]' : 'border-glow/55 bg-glow/8'}`} role={sent ? 'status' : undefined}>
@@ -324,15 +361,15 @@ export function ResetPasswordScreen() {
           <Icon name={sent ? 'check' : 'mail'} size={sent ? 13 : 17} />
         </span>
         <div className="flex flex-col gap-1">
-          <p className="text-[15.5px] font-semibold text-white">{sent ? 'Anfrage gesendet' : 'So geht es bei Abroadly weiter'}</p>
+          <p className="text-[15.5px] font-semibold text-white">{sent ? t('Anfrage gesendet') : t('So geht es bei Abroadly weiter')}</p>
           <p className="text-[13px] leading-[19px] text-white/78">
             {backend?.mode === 'local'
-              ? 'Diese Testversion versendet keine E-Mails. Echte Passwort-Reset-Links sind erst nach Aktivierung von Supabase und eines E-Mail-Versanddienstes möglich.'
-              : 'Wenn zu dieser Adresse ein Abroadly-Konto besteht, kann Supabase eine E-Mail mit den nächsten Schritten verschicken. Prüfe auch deinen Spam-Ordner. Eine erfolgreiche Anfrage bestätigt noch nicht die Zustellung.'}
+              ? t('Diese Testversion versendet keine E-Mails. Echte Passwort-Reset-Links sind erst nach Aktivierung von Supabase und eines E-Mail-Versanddienstes möglich.')
+              : t('Wenn zu dieser Adresse ein Abroadly-Konto besteht, kann Supabase eine E-Mail mit den nächsten Schritten verschicken. Prüfe auch deinen Spam-Ordner. Eine erfolgreiche Anfrage bestätigt noch nicht die Zustellung.')}
           </p>
         </div>
       </div>
-      <p className="text-[12.5px] leading-[18px] text-white/60">Wähle ein neues Passwort, das du nicht für andere Konten verwendest.</p>
+      <p className="text-[12.5px] leading-[18px] text-white/60">{t('Wähle ein neues Passwort, das du nicht für andere Konten verwendest.')}</p>
       <BackToLogin />
     </AuthLayout>
   );
@@ -343,6 +380,7 @@ export function NewPasswordScreen() {
   const { updatePassword, status } = useAuth();
   const { navigate } = useRouter();
   const { toast } = useUi();
+  const { t } = useI18n();
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [errors, setErrors] = useState<{ pw?: string | null; pw2?: string | null }>({});
@@ -351,13 +389,13 @@ export function NewPasswordScreen() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const errs = { pw: validatePassword(pw), pw2: pw2 !== pw ? 'Die Passwörter stimmen nicht überein.' : null };
+    const errs = { pw: validatePassword(pw), pw2: pw2 !== pw ? t('Die Passwörter stimmen nicht überein.') : null };
     setErrors(errs);
     if (errs.pw || errs.pw2) return;
     setBusy(true);
     try {
       await updatePassword(pw);
-      toast('Dein Passwort wurde geändert.');
+      toast(t('Dein Passwort wurde geändert.'));
       navigate('start', { replace: true });
     } catch (err) {
       setFormError(errorText(err));
@@ -369,8 +407,8 @@ export function NewPasswordScreen() {
   if (status !== 'signedIn') {
     return (
       <AuthLayout>
-        <Hero eyebrow="Dein Abroadly-Profil" title="Link abgelaufen" subtitle="Der Link zum Zurücksetzen ist ungültig oder abgelaufen. Fordere einen neuen Link an." size={34} />
-        <PrimaryButton onClick={() => navigate('passwort-vergessen', { replace: true })}>Neuen Link anfordern</PrimaryButton>
+        <Hero eyebrow={t('Dein Abroadly-Profil')} title={t('Link abgelaufen')} subtitle={t('Der Link zum Zurücksetzen ist ungültig oder abgelaufen. Fordere einen neuen Link an.')} size={34} />
+        <PrimaryButton onClick={() => navigate('passwort-vergessen', { replace: true })}>{t('Neuen Link anfordern')}</PrimaryButton>
         <BackToLogin />
       </AuthLayout>
     );
@@ -378,17 +416,17 @@ export function NewPasswordScreen() {
 
   return (
     <AuthLayout>
-      <Hero eyebrow="Dein Abroadly-Profil" title="Neues Passwort festlegen" subtitle="Wähle ein neues Passwort, das du nicht für andere Konten verwendest." size={34} />
+      <Hero eyebrow={t('Dein Abroadly-Profil')} title={t('Neues Passwort festlegen')} subtitle={t('Wähle ein neues Passwort, das du nicht für andere Konten verwendest.')} size={34} />
       <form onSubmit={submit} noValidate className="glass flex flex-col gap-4 rounded-[24px] p-[18px]">
         <FormError message={formError} />
-        <Field label="Neues Passwort *" htmlFor="np-1" error={errors.pw} hint="Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben sowie mindestens einer Zahl.">
-          <PasswordInput id="np-1" autoComplete="new-password" placeholder="Passwort festlegen" value={pw} invalid={!!errors.pw} onChange={(e) => setPw(e.target.value)} />
+        <Field label={t('Neues Passwort *')} htmlFor="np-1" error={errors.pw} hint={t('Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben sowie mindestens einer Zahl.')}>
+          <PasswordInput id="np-1" autoComplete="new-password" placeholder={t('Passwort festlegen')} value={pw} invalid={!!errors.pw} onChange={(e) => setPw(e.target.value)} />
         </Field>
-        <Field label="Passwort bestätigen *" htmlFor="np-2" error={errors.pw2}>
-          <PasswordInput id="np-2" autoComplete="new-password" placeholder="Passwort erneut eingeben" value={pw2} invalid={!!errors.pw2} onChange={(e) => setPw2(e.target.value)} />
+        <Field label={t('Passwort bestätigen *')} htmlFor="np-2" error={errors.pw2}>
+          <PasswordInput id="np-2" autoComplete="new-password" placeholder={t('Passwort erneut eingeben')} value={pw2} invalid={!!errors.pw2} onChange={(e) => setPw2(e.target.value)} />
         </Field>
         <PrimaryButton type="submit" loading={busy}>
-          Passwort speichern
+          {t('Passwort speichern')}
         </PrimaryButton>
       </form>
     </AuthLayout>

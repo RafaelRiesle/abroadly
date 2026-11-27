@@ -5,6 +5,9 @@ import { useData, type StepKey } from './data';
 import { useUi } from './ui';
 
 let pendingScroll: string | null = null;
+export function setPendingScroll(id: string) {
+  pendingScroll = id;
+}
 export function takePendingScroll() {
   const s = pendingScroll;
   pendingScroll = null;

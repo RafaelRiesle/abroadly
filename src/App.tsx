@@ -1,6 +1,9 @@
 import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
+import { CookieBanner } from './components/CookieBanner';
 import { Orb } from './components/Layout';
 import { PrimaryButton, Spinner } from './components/ui';
+import { tr, useI18n } from './i18n';
+import { pageview } from './lib/analytics';
 import { PUBLIC_ROUTES, RouterProvider, useRouter } from './lib/router';
 import { LoginScreen, NewPasswordScreen, RegisterScreen, ResetPasswordScreen } from './screens/Auth';
 import { DashboardScreen } from './screens/Dashboard';
@@ -10,6 +13,7 @@ import { HousingScreen, InfosScreen, QAScreen, ScholarshipDetailScreen, Scholars
 import { IntroScreen } from './screens/Intro';
 import { ProfileScreen } from './screens/Profile';
 import { AuthProvider, useAuth } from './state/auth';
+import { ConsentProvider, useConsent } from './state/consent';
 import { DataProvider, useData } from './state/data';
 import { SheetOutlet, UiProvider, useUi } from './state/ui';
 
@@ -26,7 +30,7 @@ function Loading() {
   return (
     <FullscreenMessage>
       <Spinner />
-      <p className="text-[14px] text-white/70">Abroadly wird geladen …</p>
+      <p className="text-[14px] text-white/70">{tr('Abroadly wird geladen …')}</p>
     </FullscreenMessage>
   );
 }
@@ -36,6 +40,8 @@ function Routes() {
   const { status, recovery } = useAuth();
   const { data, loading, loadError, reload } = useData();
   const { closeSheet } = useUi();
+  const { consent } = useConsent();
+  const { lang } = useI18n();
   const isPublic = PUBLIC_ROUTES.includes(route.name);
 
   // Sheets beim Seitenwechsel schließen
@@ -50,11 +56,16 @@ function Routes() {
 
   useEffect(() => {
     const titles: Partial<Record<string, string>> = {
-      login: 'Anmelden', registrieren: 'Registrieren', 'passwort-vergessen': 'Passwort zurücksetzen', start: 'Dashboard', profil: 'Profil', infos: 'Infos',
-      stipendien: 'Stipendien', unterlagen: 'Unterlagen', vorlagen: 'Vorlagen', qa: 'Q&A', wohnen: 'Wohnen', 'termin-neu': 'Termin hinzufügen',
+      login: tr('Anmelden'), registrieren: tr('Registrieren'), 'passwort-vergessen': tr('Passwort zurücksetzen'), start: tr('Dashboard'), profil: tr('Profil'), infos: tr('Wissen & Material'),
+      stipendien: tr('Stipendien'), unterlagen: tr('Unterlagen'), vorlagen: tr('Vorlagen'), qa: tr('Q&A'), wohnen: tr('Wohnen'), 'termin-neu': tr('Termin hinzufügen'),
     };
     document.title = `${titles[route.name] ?? 'Abroadly'} · Abroadly`;
-  }, [route.name]);
+  }, [route.name, lang]);
+
+  // Analyse: Seitenaufruf je Route (nur mit Einwilligung aktiv; Termin-IDs werden nicht übertragen)
+  useEffect(() => {
+    pageview(route.name);
+  }, [route.name, consent?.analytics]);
 
   if (status === 'loading') return <Loading />;
 
@@ -78,7 +89,7 @@ function Routes() {
         <p className="max-w-[320px] text-[15px] text-white/85">{loadError}</p>
         <div className="w-[220px]">
           <PrimaryButton onClick={reload} icon={false}>
-            Erneut versuchen
+            {tr('Erneut versuchen')}
           </PrimaryButton>
         </div>
       </FullscreenMessage>
@@ -127,11 +138,11 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
     if (!this.state.failed) return this.props.children;
     return (
       <FullscreenMessage>
-        <p className="text-[18px] font-semibold text-white">Da ist etwas schiefgelaufen.</p>
-        <p className="max-w-[320px] text-[14px] text-white/70">Deine gespeicherten Daten sind sicher. Lade die Seite neu, um weiterzumachen.</p>
+        <p className="text-[18px] font-semibold text-white">{tr('Da ist etwas schiefgelaufen.')}</p>
+        <p className="max-w-[320px] text-[14px] text-white/70">{tr('Deine gespeicherten Daten sind sicher. Lade die Seite neu, um weiterzumachen.')}</p>
         <div className="w-[220px]">
           <PrimaryButton icon={false} onClick={() => window.location.reload()}>
-            Neu laden
+            {tr('Neu laden')}
           </PrimaryButton>
         </div>
       </FullscreenMessage>
@@ -139,18 +150,29 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
+/** Bei Sprachwechsel Seite und Sheet neu aufbauen, damit alle Texte in der neuen Sprache erscheinen. */
+function LocalizedTree() {
+  const { lang } = useI18n();
+  return (
+    <ErrorBoundary key={lang}>
+      <Routes />
+      <SheetOutlet />
+      <CookieBanner />
+    </ErrorBoundary>
+  );
+}
+
 export default function App() {
   return (
     <RouterProvider>
       <UiProvider>
-        <AuthProvider>
-          <DataProvider>
-            <ErrorBoundary>
-              <Routes />
-              <SheetOutlet />
-            </ErrorBoundary>
-          </DataProvider>
-        </AuthProvider>
+        <ConsentProvider>
+          <AuthProvider>
+            <DataProvider>
+              <LocalizedTree />
+            </DataProvider>
+          </AuthProvider>
+        </ConsentProvider>
       </UiProvider>
     </RouterProvider>
   );

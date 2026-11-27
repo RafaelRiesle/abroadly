@@ -164,3 +164,21 @@ create policy "documents_update_own" on storage.objects for update to authentica
 drop policy if exists "documents_delete_own" on storage.objects;
 create policy "documents_delete_own" on storage.objects for delete to authenticated
   using (bucket_id = 'documents' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ---------- Konto löschen (Profil → „Konto löschen“) ----------
+-- Löscht das eigene Konto in auth.users. Profil, Favoriten, Dokument-Einträge und
+-- Termine werden per ON DELETE CASCADE mitgelöscht. Die PDF-Dateien entfernt die App
+-- vorher über die Storage-API (direktes Löschen in storage.objects ist gesperrt).
+create or replace function public.delete_own_account() returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'Nicht angemeldet';
+  end if;
+  delete from auth.users where id = uid;
+end $$;
+
+revoke all on function public.delete_own_account() from public, anon;
+grant execute on function public.delete_own_account() to authenticated;

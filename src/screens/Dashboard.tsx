@@ -1,36 +1,43 @@
 import { useMemo, useState, type CSSProperties } from 'react';
+import { GlobalSearch } from '../components/GlobalSearch';
 import { Icon, PlaneGlyph, type IconName } from '../components/Icon';
 import { Orb, TopBar } from '../components/Layout';
-import { Chip, cx, Hero, IconSlot, InfoButton, PrimaryButton } from '../components/ui';
-import { formatDayMonth, monthShort, parseISODate, semesterShort, todayISO } from '../lib/format';
+import { cx, IconSlot, InfoButton, PrimaryButton } from '../components/ui';
+import { tr, trData, useI18n } from '../i18n';
+import { formatDayMonth, monthShort, parseISODate, semesterKind, semesterShort, todayISO } from '../lib/format';
 import { useRouter } from '../lib/router';
 import { MAX_FAVORITES, type AgendaEvent } from '../lib/types';
-import { EventSheet, InfoSheet, SettingsSheet, StaySheet, TodoSheet } from '../sheets/Sheets';
+import { EventSheet, InfoSheet, StaySheet, TodoSheet } from '../sheets/Sheets';
 import { useStepActions } from '../state/actions';
 import { useUserData } from '../state/data';
 import { useUi } from '../state/ui';
 
 const KIND_ICON: Record<AgendaEvent['kind'], IconName> = { todo: 'todo', meeting: 'users', event: 'calendar' };
-const KIND_LABEL: Record<AgendaEvent['kind'], string> = { todo: 'To-do', meeting: 'Meeting', event: 'Event' };
+const kindLabel = (k: AgendaEvent['kind']) => ({ todo: tr('To-do'), meeting: tr('Meeting'), event: tr('Event') })[k];
+/** Vom International Office angelegte Termine werden übersetzt angezeigt, eigene Titel bleiben unverändert. */
+export const eventTitle = (e: AgendaEvent) => (e.createdBy === 'office' ? trData(e.title) : e.title);
 
+/**
+ * Dashboard nach Layout-Entwurf:
+ *   links:  Geplantes Semester · Favoriten  |  rechts: Suchfeld
+ *   links:  Bewerbungszeitstrahl            |  rechts: Fortschritt, Meine Unterlagen · Vorlagen, Q&A · Wissen & Material
+ */
 export function DashboardScreen() {
   const { navigate } = useRouter();
-  const { openSheet } = useUi();
-  const { data } = useUserData();
+  const { t } = useI18n();
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip">
-      <TopBar variant="menu" pill="Profil" onLeading={() => openSheet(<SettingsSheet />)} onHelp={() => navigate('infos')} onPill={() => navigate('profil')} />
-      <main className="relative z-10 mx-auto flex w-full max-w-[440px] flex-col gap-4 px-6 pb-[150px] pt-4 md:max-w-[760px] lg:max-w-[1040px]">
-        <Hero eyebrow={`Auslandssemester ${semesterShort(data.profile.semester)}`} title={<span className="whitespace-pre-line">{'Dein Weg ins\nAuslandssemester'}</span>} />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
-          <div className="flex flex-col gap-4">
-            <ProgressAndHelp />
-            <DocumentTiles />
-            <ProfileSummary className="hidden lg:flex" />
-          </div>
-          <Timeline />
-          <ProfileSummary className="lg:hidden" />
+      <TopBar pill={t('Profil')} onPill={() => navigate('profil')} />
+      <main className="relative z-10 mx-auto w-full max-w-[440px] px-6 pb-[150px] pt-4 md:max-w-[760px] lg:max-w-[1100px]">
+        <h1 className="sr-only">{t('Dashboard')}</h1>
+        <div className="dash-grid">
+          <ProfileSummary className="dash-stats" />
+          <GlobalSearch className="dash-search" />
+          <Timeline className="dash-timeline" />
+          <Progress className="dash-progress" />
+          <DocumentTiles className="dash-tiles" />
+          <QuickLinks className="dash-links" />
         </div>
       </main>
       <Orb />
@@ -39,87 +46,97 @@ export function DashboardScreen() {
 }
 
 // ---------------------------------------------------------------------------
-function ProgressAndHelp() {
-  const { steps, doneCount, progress, nextStep } = useUserData();
-  const { openStep, continueWork } = useStepActions();
+function Progress({ className }: { className?: string }) {
+  const { steps, doneCount, progress } = useUserData();
+  const { openStep } = useStepActions();
   const { openSheet } = useUi();
-  const { navigate } = useRouter();
+  const { t } = useI18n();
   const remaining = steps.length - doneCount;
-  const statusText = remaining === 0 ? 'Bereit zum Abflug' : `Noch ${remaining} ${remaining === 1 ? 'Etappe' : 'Etappen'} bis zum Abflug`;
+  const statusText = remaining === 0 ? t('Bereit zum Abflug') : remaining === 1 ? t('Noch 1 Etappe bis zum Abflug') : t('Noch {n} Etappen bis zum Abflug', { n: remaining });
 
   return (
-    <div className="flex items-start gap-3">
-      <section className="glass flex min-w-0 flex-1 flex-col gap-[10px] rounded-[22px] p-4" aria-labelledby="fortschritt-title">
-        <div className="flex items-center gap-1">
-          <h2 id="fortschritt-title" className="min-w-0 flex-1 text-[16px] font-semibold text-white">
-            Fortschritt
-          </h2>
-          <InfoButton label="Was bedeutet der Fortschritt?" onClick={() => openSheet(<InfoSheet k="fortschritt" />)} />
-          <span className="pl-1 text-[14px] font-semibold text-glow">{Math.round(progress * 100)} %</span>
-        </div>
-        <div className="h-[4px] w-full overflow-hidden rounded-[2px] bg-white/15" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label="Fortschritt">
-          <div className="h-full bg-gradient-to-r from-forest to-glow transition-[width] duration-700" style={{ width: `${progress * 100}%` }} />
-        </div>
-        <p className="text-[11px] font-semibold text-glow">{statusText}</p>
-        <ul className="flex flex-col gap-[6px]">
-          {steps.map((s) => (
-            <li key={s.key}>
-              <button type="button" onClick={() => openStep(s.key)} className="group flex cursor-pointer items-center gap-2 text-left">
-                {s.done ? (
-                  <span className="flex size-[18px] shrink-0 items-center justify-center rounded-[9px] bg-glow text-ink shadow-[0_0_8px_rgba(94,226,168,0.5)]">
-                    <Icon name="check" />
-                  </span>
-                ) : (
-                  <span className="size-[18px] shrink-0 rounded-[9px] border-[1.5px] border-white/35 transition-colors group-hover:border-glow/70" />
-                )}
-                <span className={cx('text-[12.5px] group-hover:text-white', s.done ? 'text-white' : 'text-white/70')}>{s.label}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <PrimaryButton size="xs" onClick={continueWork}>
-          {nextStep ? 'Weiter arbeiten' : 'Auswahl ansehen'}
-        </PrimaryButton>
-      </section>
-      <section className="glass flex w-[136px] shrink-0 flex-col gap-[10px] rounded-[22px] p-[14px]" aria-labelledby="hilfe-title">
-        <h2 id="hilfe-title" className="text-[16px] font-semibold text-white">
-          Hilfe
+    <section className={cx('glass flex flex-col gap-[10px] rounded-[22px] p-5', className)} aria-labelledby="fortschritt-title">
+      <div className="flex items-center gap-2">
+        <h2 id="fortschritt-title" className="min-w-0 flex-1 text-[19px] font-semibold text-white">
+          {t('Fortschritt')}
         </h2>
-        <Chip className="w-full" onClick={() => openSheet(<InfoSheet k="kontakt" />)}>
-          Kontakt
-        </Chip>
-        <Chip className="w-full" onClick={() => navigate('infos')}>
-          Info
-        </Chip>
-        <Chip className="w-full" onClick={() => navigate('qa')}>
-          Q&amp;A
-        </Chip>
-      </section>
+        <InfoButton label={t('Was bedeutet der Fortschritt?')} onClick={() => openSheet(<InfoSheet k="fortschritt" />)} />
+        <span className="pl-1 text-[17px] font-semibold text-glow">{Math.round(progress * 100)} %</span>
+      </div>
+      <div className="h-[5px] w-full overflow-hidden rounded-[3px] bg-white/15" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label={t('Fortschritt')}>
+        <div className="h-full bg-gradient-to-r from-forest to-glow transition-[width] duration-700" style={{ width: `${progress * 100}%` }} />
+      </div>
+      <p className="text-[13px] font-semibold text-glow">{statusText}</p>
+      <ul className="flex flex-col gap-[8px]">
+        {steps.map((s) => (
+          <li key={s.key}>
+            <button type="button" onClick={() => openStep(s.key)} className="group flex cursor-pointer items-center gap-[10px] text-left">
+              {s.done ? (
+                <span className="flex size-[20px] shrink-0 items-center justify-center rounded-[10px] bg-glow text-ink shadow-[0_0_8px_rgba(94,226,168,0.5)]">
+                  <Icon name="check" />
+                </span>
+              ) : (
+                <span className="size-[20px] shrink-0 rounded-[10px] border-[1.5px] border-white/35 transition-colors group-hover:border-glow/70" />
+              )}
+              <span className={cx('text-[14px] group-hover:text-white', s.done ? 'text-white' : 'text-white/70')}>{s.label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function DocumentTiles({ className }: { className?: string }) {
+  const { uploadedCount } = useUserData();
+  const { navigate } = useRouter();
+  const { t } = useI18n();
+  const tiles: { icon: IconName; title: string; text: string; to: string }[] = [
+    { icon: 'folder', title: t('Meine Unterlagen'), text: t('{n} von 4 Pflichtunterlagen hochgeladen', { n: uploadedCount }), to: 'unterlagen' },
+    { icon: 'download', title: t('Vorlagen'), text: t('Muster & Anleitungen zum Herunterladen'), to: 'vorlagen' },
+  ];
+  return (
+    <div className={cx('grid grid-cols-2 gap-3', className)}>
+      {tiles.map((tile) => (
+        <button key={tile.to} type="button" onClick={() => navigate(tile.to)} className="glass flex min-w-0 cursor-pointer flex-col gap-2 rounded-[20px] p-4 text-left transition-colors hover:bg-white/10">
+          <span className="flex w-full items-center gap-2">
+            <IconSlot icon={tile.icon} />
+            <span className="flex-1" />
+            <Icon name="arrow-right" className="text-muted" />
+          </span>
+          <span className="w-full text-[16px] font-semibold text-white">{tile.title}</span>
+          <span className="w-full text-[12px] leading-[16px] text-white/65">{tile.text}</span>
+        </button>
+      ))}
     </div>
   );
 }
 
-function DocumentTiles() {
-  const { uploadedCount } = useUserData();
+/** Q&A und „Wissen & Material“ (ehemals „Info“) als große Pillen-Buttons. */
+function QuickLinks({ className }: { className?: string }) {
   const { navigate } = useRouter();
-  const tiles: { icon: IconName; title: string; text: string; to: string }[] = [
-    { icon: 'folder', title: 'Meine Unterlagen', text: `${uploadedCount} von 4 Pflichtunterlagen hochgeladen`, to: 'unterlagen' },
-    { icon: 'download', title: 'Vorlagen', text: 'Muster & Anleitungen zum Herunterladen', to: 'vorlagen' },
+  const { t } = useI18n();
+  const links: { label: string; sub: string; icon: IconName; to: string }[] = [
+    { label: t('Q&A'), sub: t('Häufige Fragen'), icon: 'help', to: 'qa' },
+    { label: t('Wissen & Material'), sub: t('Infos, Stipendien, Wohnen & mehr'), icon: 'list', to: 'infos' },
   ];
   return (
-    <div className="flex items-start gap-3">
-      {tiles.map((t) => (
-        <button key={t.to} type="button" onClick={() => navigate(t.to)} className="glass flex min-w-0 flex-1 cursor-pointer flex-col gap-2 rounded-[20px] p-[14px] text-left transition-colors hover:bg-white/10">
-          <span className="flex w-full items-center gap-2">
-            <IconSlot icon={t.icon} />
-            <span className="flex-1" />
-            <Icon name="arrow-right" className="text-muted" />
+    <nav aria-label={t('Weitere Bereiche')} className={cx('grid grid-cols-2 gap-3', className)}>
+      {links.map((l) => (
+        <button
+          key={l.to}
+          type="button"
+          onClick={() => navigate(l.to)}
+          className="glass flex min-h-[60px] cursor-pointer items-center justify-center gap-[10px] rounded-[30px] px-4 py-2 text-left transition-colors hover:bg-white/10"
+        >
+          <Icon name={l.icon} size={18} className="shrink-0 text-glow" />
+          <span className="flex min-w-0 flex-col">
+            <span className="text-[15.5px] font-semibold leading-[19px] text-white">{l.label}</span>
+            <span className="hidden truncate text-[11.5px] text-white/60 sm:block">{l.sub}</span>
           </span>
-          <span className="w-full text-[16px] font-semibold text-white">{t.title}</span>
-          <span className="w-full text-[12px] leading-[16px] text-white/65">{t.text}</span>
         </button>
       ))}
-    </div>
+    </nav>
   );
 }
 
@@ -127,29 +144,20 @@ function ProfileSummary({ className }: { className?: string }) {
   const { data } = useUserData();
   const { navigate } = useRouter();
   const { openSheet } = useUi();
+  const { t } = useI18n();
   const fav = data.favorites;
   return (
-    <section className={cx('flex flex-col gap-[10px]', className)} aria-labelledby="profil-summary-title">
-      <div className="flex items-center">
-        <h2 id="profil-summary-title" className="flex-1 text-[17px] font-semibold text-white">
-          Dein Profil
-        </h2>
-        <Chip onClick={() => navigate('profil')}>anpassen</Chip>
-      </div>
-      <div className="flex items-stretch gap-3">
-        <button type="button" onClick={() => openSheet(<StaySheet />)} className="glass flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-[2px] rounded-[22px] p-4 text-left transition-colors hover:bg-white/10">
-          <span className="text-[12px] text-white/60">Geplantes Semester</span>
-          <span className="text-[24px] font-semibold text-white">{semesterShort(data.profile.semester)}</span>
-          <span className="text-[12px] font-medium text-glow">{data.profile.semester.startsWith('Winter') ? 'Wintersemester' : data.profile.semester.startsWith('Sommer') ? 'Sommersemester' : ' '}</span>
-        </button>
-        <button type="button" onClick={() => navigate('profil')} className="glass flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-[2px] rounded-[22px] p-4 text-left transition-colors hover:bg-white/10">
-          <span className="text-[12px] text-white/60">Favoriten</span>
-          <span className="text-[24px] font-semibold text-white">
-            {fav.length} von {MAX_FAVORITES}
-          </span>
-          <span className="max-w-full truncate text-[12px] font-medium text-glow">{fav[0]?.name ?? 'Noch keine Favoriten'}</span>
-        </button>
-      </div>
+    <section className={cx('grid grid-cols-2 gap-3', className)} aria-label={t('Dein Profil')}>
+      <button type="button" onClick={() => openSheet(<StaySheet />)} className="glass flex min-w-0 cursor-pointer flex-col items-start gap-[2px] rounded-[22px] p-4 text-left transition-colors hover:bg-white/10">
+        <span className="text-[12px] text-white/60">{t('Geplantes Semester')}</span>
+        <span className="text-[24px] font-semibold text-white">{semesterShort(data.profile.semester)}</span>
+        <span className="text-[12px] font-medium text-glow">{semesterKind(data.profile.semester)}</span>
+      </button>
+      <button type="button" onClick={() => navigate('profil')} className="glass flex min-w-0 cursor-pointer flex-col items-start gap-[2px] rounded-[22px] p-4 text-left transition-colors hover:bg-white/10">
+        <span className="text-[12px] text-white/60">{t('Favoriten')}</span>
+        <span className="text-[24px] font-semibold text-white">{t('{n} von {max}', { n: fav.length, max: MAX_FAVORITES })}</span>
+        <span className="max-w-full truncate text-[12px] font-medium text-glow">{fav[0] ? trData(fav[0].name) : t('Noch keine Favoriten')}</span>
+      </button>
     </section>
   );
 }
@@ -177,11 +185,12 @@ function positionOf(date: Date, nodes: Date[]): number | null {
 
 const at = (f: number): CSSProperties => ({ left: `calc(8px + (100% - 16px) * ${f})` });
 
-function Timeline() {
+function Timeline({ className }: { className?: string }) {
   const { data, todo, progress } = useUserData();
   const { openSheet } = useUi();
   const { navigate } = useRouter();
   const [showPast, setShowPast] = useState(false);
+  const { t } = useI18n();
   const today = new Date();
   const todayStr = todayISO();
   const nodes = monthWindow(today);
@@ -195,10 +204,10 @@ function Timeline() {
   type Pin = { key: string; f: number; icon: IconName; done: boolean; label: string; open: () => void };
   const pins: Pin[] = [];
   const todoF = positionOf(parseISODate(todo.due), nodes);
-  if (todoF !== null) pins.push({ key: 'sys-todo', f: todoF, icon: todo.done ? 'check' : 'todo', done: todo.done, label: `To-do: ${todo.title}`, open: () => openSheet(<TodoSheet />) });
+  if (todoF !== null) pins.push({ key: 'sys-todo', f: todoF, icon: todo.done ? 'check' : 'todo', done: todo.done, label: `${t('To-do')}: ${todo.title}`, open: () => openSheet(<TodoSheet />) });
   sorted.forEach((e) => {
     const f = positionOf(parseISODate(e.date), nodes);
-    if (f !== null) pins.push({ key: e.id, f, icon: e.kind === 'todo' && e.status === 'done' ? 'check' : KIND_ICON[e.kind], done: e.status === 'done', label: `${KIND_LABEL[e.kind]}: ${e.title}`, open: () => openSheet(<EventSheet id={e.id} />) });
+    if (f !== null) pins.push({ key: e.id, f, icon: e.kind === 'todo' && e.status === 'done' ? 'check' : KIND_ICON[e.kind], done: e.status === 'done', label: `${kindLabel(e.kind)}: ${eventTitle(e)}`, open: () => openSheet(<EventSheet id={e.id} />) });
   });
   pins.sort((a, b) => a.f - b.f);
   // Überlappende Pins versetzt stapeln
@@ -211,17 +220,17 @@ function Timeline() {
   });
 
   return (
-    <section className="glass flex flex-col gap-3 rounded-[24px] p-5" aria-labelledby="zeitstrahl-title">
+    <section className={cx('glass flex flex-col gap-3 rounded-[24px] p-5', className)} aria-labelledby="zeitstrahl-title">
       <div className="flex items-center">
         <h2 id="zeitstrahl-title" className="flex-1 text-[17px] font-semibold text-white">
-          Bewerbungszeitstrahl
+          {t('Bewerbungszeitstrahl')}
         </h2>
-        <InfoButton label="So liest du den Zeitstrahl" onClick={() => openSheet(<InfoSheet k="zeitstrahl" />)} />
+        <InfoButton label={t('So liest du den Zeitstrahl')} onClick={() => openSheet(<InfoSheet k="zeitstrahl" />)} />
       </div>
 
-      <div className="relative h-[100px] w-full" aria-label={`Zeitstrahl ${monthShort(nodes[0].getMonth())} bis ${monthShort(nodes[3].getMonth())}`}>
+      <div className="relative h-[100px] w-full" aria-label={t('Zeitstrahl {from} bis {to}', { from: monthShort(nodes[0].getMonth()), to: monthShort(nodes[3].getMonth()) })}>
         <p className="absolute top-0 w-[48px] -translate-x-1/2 text-center text-[11px] font-semibold uppercase tracking-[1.1px] text-glow" style={at(todayF)}>
-          Heute
+          {t('Heute')}
         </p>
         <div className="absolute top-[16px] h-[40px] w-px bg-white/28" style={at(todayF)} />
 
@@ -263,14 +272,14 @@ function Timeline() {
             </div>
           );
         })}
-        <span className="absolute top-[40px] -translate-x-[1px] text-glow" style={at(1)} title="Abflug">
+        <span className="absolute top-[40px] -translate-x-[1px] text-glow" style={at(1)} title={t('Abflug')}>
           <Icon name="flag" />
         </span>
         <span
           className="absolute top-[47px] flex size-[32px] -translate-x-1/2 items-center justify-center rounded-[16px] border-2 border-white bg-gradient-to-r from-mint to-mint-strong text-ink shadow-[0_0_14px_rgba(94,226,168,0.8)] transition-[left] duration-700"
           style={at(progress)}
           role="img"
-          aria-label={`Dein Fortschritt: ${Math.round(progress * 100)} %`}
+          aria-label={t('Dein Fortschritt: {p} %', { p: Math.round(progress * 100) })}
         >
           <span className="rotate-0">
             <PlaneGlyph size={18} />
@@ -279,17 +288,17 @@ function Timeline() {
       </div>
 
       <ul className="flex flex-col gap-2">
-        <AgendaRow icon={todo.done ? 'check' : 'todo'} done={todo.done} title={todo.title} sub={todo.done ? 'To-do · erledigt' : `To-do · bis ${formatDayMonth(todo.due)}`} onClick={() => openSheet(<TodoSheet />)} />
+        <AgendaRow icon={todo.done ? 'check' : 'todo'} done={todo.done} title={todo.title} sub={todo.done ? `${t('To-do')} · ${t('erledigt')}` : `${t('To-do')} · ${t('bis {date}', { date: formatDayMonth(todo.due) })}`} onClick={() => openSheet(<TodoSheet />)} />
         {visible.map((e) => (
           <AgendaRow
             key={e.id}
             icon={e.kind === 'todo' && e.status === 'done' ? 'check' : KIND_ICON[e.kind]}
             done={e.status === 'done'}
-            title={e.title}
+            title={eventTitle(e)}
             sub={
               e.kind === 'todo'
-                ? `To-do · ${e.status === 'done' ? 'erledigt' : 'bis ' + formatDayMonth(e.date)}`
-                : `${KIND_LABEL[e.kind]} · ${formatDayMonth(e.date)}, ${e.start}${e.locationType === 'online' ? ' · Online' : ''}`
+                ? `${t('To-do')} · ${e.status === 'done' ? t('erledigt') : t('bis {date}', { date: formatDayMonth(e.date) })}`
+                : `${kindLabel(e.kind)} · ${formatDayMonth(e.date)}, ${e.start}${e.locationType === 'online' ? ' · ' + t('Online') : ''}`
             }
             onClick={() => openSheet(<EventSheet id={e.id} />)}
           />
@@ -297,13 +306,13 @@ function Timeline() {
       </ul>
       {past.length ? (
         <button type="button" onClick={() => setShowPast((s) => !s)} className="cursor-pointer self-start text-[12.5px] font-semibold text-glow hover:underline">
-          {showPast ? 'Frühere Termine ausblenden' : `Frühere Termine anzeigen (${past.length})`}
+          {showPast ? t('Frühere Termine ausblenden') : t('Frühere Termine anzeigen ({n})', { n: past.length })}
         </button>
       ) : null}
       <PrimaryButton size="sm" icon={false} onClick={() => navigate('termin-neu')}>
-        Termin hinzufügen
+        {t('Termin hinzufügen')}
       </PrimaryButton>
-      <p className="text-[11.5px] text-white/50">Musterfristen sind nicht verbindlich. Prüfe die tatsächlichen Termine und Anforderungen beim International Office.</p>
+      <p className="text-[11.5px] text-white/50">{t('Musterfristen sind nicht verbindlich. Prüfe die tatsächlichen Termine und Anforderungen beim International Office.')}</p>
     </section>
   );
 }

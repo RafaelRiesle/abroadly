@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { identify, resetAnalytics, track } from '../lib/analytics';
 import { getBackend, type Backend } from '../lib/backend';
 import type { SignUpInput } from '../lib/backend/types';
 import type { SessionUser } from '../lib/types';
@@ -15,6 +16,8 @@ interface AuthCtx {
   signOut: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
+  changePassword: (current: string, next: string) => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
   clearRecovery: () => void;
 }
 
@@ -25,6 +28,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUser] = useState<SessionUser | null>(null);
   const [recovery, setRecovery] = useState(false);
+
+  // Analyse: Ereignisse nur mit der Konto-ID verknüpfen (keine E-Mail/Namen)
+  useEffect(() => {
+    identify(user?.id ?? null);
+  }, [user?.id]);
 
   useEffect(() => {
     let unsub: (() => void) | undefined;
@@ -74,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const u = await backend.signIn(email, password, remember);
       setUser(u);
       setStatus('signedIn');
+      track('login', { remember });
     },
     [backend],
   );
@@ -82,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (input: SignUpInput, remember: boolean) => {
       if (!backend) throw new Error('Backend nicht bereit');
       const res = await backend.signUp(input, remember);
+      track('sign_up', { needs_confirmation: res.needsConfirmation });
       if (res.user) {
         setUser(res.user);
         setStatus('signedIn');
@@ -94,9 +104,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (!backend) return;
     await backend.signOut();
+    track('logout');
+    resetAnalytics();
     setUser(null);
     setStatus('signedOut');
   }, [backend]);
+
+  const changePassword = useCallback(
+    async (current: string, next: string) => {
+      if (!backend) throw new Error('Backend nicht bereit');
+      await backend.changePassword(current, next);
+      track('password_changed');
+    },
+    [backend],
+  );
+
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      if (!backend) throw new Error('Backend nicht bereit');
+      await backend.deleteAccount(password);
+      track('account_deleted');
+      resetAnalytics();
+      setUser(null);
+      setStatus('signedOut');
+    },
+    [backend],
+  );
 
   const requestPasswordReset = useCallback(
     async (email: string) => {
@@ -116,8 +149,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ status, user, backend, recovery, signIn, signUp, signOut, requestPasswordReset, updatePassword, clearRecovery: () => setRecovery(false) }),
-    [status, user, backend, recovery, signIn, signUp, signOut, requestPasswordReset, updatePassword],
+    () => ({ status, user, backend, recovery, signIn, signUp, signOut, requestPasswordReset, updatePassword, changePassword, deleteAccount, clearRecovery: () => setRecovery(false) }),
+    [status, user, backend, recovery, signIn, signUp, signOut, requestPasswordReset, updatePassword, changePassword, deleteAccount],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

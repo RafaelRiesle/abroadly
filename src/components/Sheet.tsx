@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { tr } from '../i18n';
 import { useUi } from '../state/ui';
 import { Icon } from './Icon';
 import { cx, IconButton, SecondaryButton } from './ui';
@@ -12,7 +13,7 @@ export function Sheet({
   children,
   footer,
   onClose,
-  closeLabel = 'Schließen',
+  closeLabel,
   hideClose = false,
   dismissible = true,
 }: {
@@ -91,16 +92,16 @@ export function Sheet({
             {title}
           </h2>
           {!hideClose && (
-            <IconButton size={40} label="Schließen" data-close onClick={close}>
+            <IconButton size={40} label={tr('Schließen')} data-close onClick={close}>
               <Icon name="x" size={20} />
             </IconButton>
           )}
         </div>
         {children}
         {footer}
-        {closeLabel && (
+        {closeLabel !== null && (
           <SecondaryButton data-close onClick={close}>
-            {closeLabel}
+            {closeLabel ?? tr('Schließen')}
           </SecondaryButton>
         )}
       </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Orb } from '../components/Layout';
 import { IntroPlane } from '../components/Plane';
 import { Hero } from '../components/ui';
+import { tr } from '../i18n';
 import { semesterShort } from '../lib/format';
 import { useRouter } from '../lib/router';
 import { useData } from '../state/data';
@@ -48,13 +49,13 @@ export function IntroScreen() {
   return (
     <div className="relative isolate min-h-dvh cursor-pointer overflow-hidden" onClick={finish} role="presentation">
       <div className="relative z-10 mx-auto w-full max-w-[440px] px-6 pt-[max(76px,calc(env(safe-area-inset-top)+64px))] md:max-w-[760px] lg:max-w-[1040px]">
-        <Hero eyebrow={`Auslandssemester ${semesterShort(data?.profile.semester ?? '2027/28')}`} title={<span className="whitespace-pre-line">{'Dein Weg ins\nAuslandssemester'}</span>} />
+        <Hero eyebrow={tr('Auslandssemester {s}', { s: semesterShort(data?.profile.semester ?? '2027/28') })} title={<span className="whitespace-pre-line">{tr('Dein Weg ins\nAuslandssemester')}</span>} />
       </div>
       <div ref={plane} className="pointer-events-none absolute left-0 top-0 z-20 will-change-transform" style={{ transform: 'translate(-1150px, 43vh)' }}>
         <IntroPlane />
       </div>
       <button type="button" onClick={finish} className="sr-only focus:not-sr-only focus:absolute focus:bottom-8 focus:left-1/2 focus:z-30 focus:-translate-x-1/2 focus:rounded-full focus:bg-white/10 focus:px-4 focus:py-2">
-        Intro überspringen
+        {tr('Intro überspringen')}
       </button>
       <Orb />
     </div>

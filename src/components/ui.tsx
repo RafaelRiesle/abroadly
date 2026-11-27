@@ -1,4 +1,5 @@
 import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { tr } from '../i18n';
 import { Icon, type IconName } from './Icon';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -208,8 +209,8 @@ export function PasswordInput(props: InputHTMLAttributes<HTMLInputElement> & { i
       <button
         type="button"
         onClick={() => setShow((s) => !s)}
-        aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'}
-        title={show ? 'Passwort verbergen' : 'Passwort anzeigen'}
+        aria-label={show ? tr('Passwort verbergen') : tr('Passwort anzeigen')}
+        title={show ? tr('Passwort verbergen') : tr('Passwort anzeigen')}
         className="flex size-[28px] cursor-pointer items-center justify-center rounded-full text-muted hover:text-white"
       >
         <Icon name={show ? 'eye-off' : 'eye'} />
@@ -253,16 +254,17 @@ export function Checkbox({ checked, onChange, label, id, size = 22 }: { checked:
   );
 }
 
-export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cx(
-        'relative h-[26px] w-[46px] shrink-0 cursor-pointer rounded-[13px] transition-colors duration-200',
+        'relative h-[26px] w-[46px] shrink-0 cursor-pointer rounded-[13px] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60',
         checked ? 'bg-glow shadow-[0_0_8px_rgba(94,226,168,0.4)]' : 'bg-white/18',
       )}
     >

@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
+import { tr } from '../i18n';
 import { useRouter } from '../lib/router';
+import { HelpSheet } from '../sheets/Sheets';
+import { useUi } from '../state/ui';
 import { Icon } from './Icon';
 import { cx, IconButton } from './ui';
 
@@ -69,36 +72,44 @@ export function Orb({ className }: { className?: string }) {
   );
 }
 
-/** TopBar/Menu (Dashboard) und TopBar/Back (Unterseiten). */
+/**
+ * Kopfzeile wie im Layout-Entwurf: „Abroadly – Your Semester Abroad, Simplified.“ links,
+ * rechts „?“ (Hilfe) und die Profil-/Start-Pille. Unterseiten zeigen zusätzlich einen Zurück-Knopf.
+ */
 export function TopBar({
-  variant,
+  onBack,
   pill,
-  onLeading,
-  onHelp,
   onPill,
   pillCurrent,
+  onHelp,
 }: {
-  variant: 'menu' | 'back';
+  onBack?: () => void;
   pill: string;
-  onLeading: () => void;
-  onHelp: () => void;
   onPill: () => void;
   pillCurrent?: boolean;
+  onHelp?: () => void;
 }) {
+  const { navigate } = useRouter();
+  const { openSheet } = useUi();
   return (
     <header className="sticky top-0 z-40">
       <div aria-hidden="true" className="text-gradient-fade pointer-events-none absolute inset-x-0 top-0 h-[96px] md:h-[110px]" />
-      <div className="relative mx-auto flex w-full max-w-[1040px] items-center gap-3 px-6 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
-        <IconButton label={variant === 'menu' ? 'Einstellungen öffnen' : 'Zurück'} onClick={onLeading}>
-          <Icon name={variant === 'menu' ? 'more' : 'arrow-left'} />
-        </IconButton>
-        <p className="min-w-0 flex-1 text-[15px] font-medium text-white">ABROADLY</p>
+      <div className="relative mx-auto flex w-full max-w-[1100px] items-center gap-3 px-6 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
+        {onBack ? (
+          <IconButton label={tr('Zurück')} onClick={onBack}>
+            <Icon name="arrow-left" />
+          </IconButton>
+        ) : null}
+        <button type="button" onClick={() => navigate('start')} className="min-w-0 flex-1 cursor-pointer truncate text-left text-[15px] text-white" aria-label={tr('Abroadly – zum Dashboard')}>
+          <span className="font-semibold">Abroadly</span>
+          <span className="hidden sm:inline"> – Your Semester Abroad, Simplified.</span>
+        </button>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={onHelp}
-            aria-label="Hilfe"
-            title="Hilfe"
+            onClick={onHelp ?? (() => openSheet(<HelpSheet />))}
+            aria-label={tr('Hilfe')}
+            title={tr('Hilfe')}
             className="flex size-[44px] cursor-pointer items-center justify-center rounded-[22px] border border-white/16 bg-white/7 text-[17px] font-semibold text-white backdrop-blur-[12px] transition-colors hover:bg-white/14"
           >
             ?
@@ -117,24 +128,29 @@ export function TopBar({
   );
 }
 
-/** Standard-Seitenrahmen mit TopBar/Back, Orb und responsiver Inhaltsbreite. */
+/** Standard-Seitenrahmen mit Kopfzeile, Orb und responsiver Inhaltsbreite. */
 export function Screen({
   children,
   width = 'narrow',
   topbar,
   bottom,
   className,
+  onHelp,
+  after,
 }: {
   children: ReactNode;
   width?: 'narrow' | 'wide';
   topbar?: ReactNode;
   bottom?: ReactNode;
   className?: string;
+  onHelp?: () => void;
+  /** Inhalt nach der Aktionsleiste (Desktop) bzw. am Seitenende (mobil, Leiste ist dort fixiert). */
+  after?: ReactNode;
 }) {
   const { back, navigate } = useRouter();
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip">
-      {topbar ?? <TopBar variant="back" pill="Start" onLeading={() => back('start')} onHelp={() => navigate('infos')} onPill={() => navigate('start')} />}
+      {topbar ?? <TopBar onBack={() => back('start')} pill={tr('Profil')} onHelp={onHelp} onPill={() => navigate('profil')} />}
       <main
         className={cx(
           'relative z-10 mx-auto flex w-full flex-1 flex-col px-6 pt-4',
@@ -145,6 +161,7 @@ export function Screen({
       >
         {children}
         {bottom ? <div className="hidden md:mt-8 md:flex md:flex-col md:gap-3">{bottom}</div> : null}
+        {after}
       </main>
       {bottom ? (
         <div className="fixed inset-x-0 bottom-0 z-30 md:hidden">

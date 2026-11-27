@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+/* Design-Tokens aus Figma (Digital Innovation · Hi-Fi Screens) */
+@theme {
+  --font-sans: "Albert Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --color-ink: #0f1a17;
+  --color-glow: #5ee2a8;
+  --color-glow-soft: #9bebc8;
+  --color-mint: #e8f9f1;
+  --color-mint-strong: #8fe9bf;
+  --color-muted: #9bb8ae;
+  --color-forest: #2c7a5a;
+  --color-pine: #1f5f55;
+  --color-deep: #274742;
+  --color-night: #040807;
+  --color-danger: #ff9b8f;
+
+  --animate-sheet-up: sheet-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-in: fade-in 200ms ease-out;
+  --animate-toast-in: toast-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @keyframes sheet-up {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(-12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-night);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    margin: 0;
+    font-family: var(--font-sans);
+    color: #fff;
+    background: linear-gradient(180deg, #274742 0%, #0a1412 60%, #040807 100%) fixed;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  button, a, [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-glow);
+    outline-offset: 2px;
+  }
+  input::placeholder, textarea::placeholder {
+    color: rgba(255, 255, 255, 0.45);
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator,
+  input[type="month"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.85) sepia(0.2) hue-rotate(110deg);
+    opacity: 0.8;
+    cursor: pointer;
+  }
+  select option {
+    background: #0e2d27;
+    color: #fff;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}
+
+@layer components {
+  .glass {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .btn-primary {
+    background-image: linear-gradient(90deg, #e8f9f1 0%, #8fe9bf 100%);
+    color: var(--color-ink);
+    filter: drop-shadow(0 8px 12px rgba(94, 226, 168, 0.45));
+  }
+  .text-gradient-fade {
+    background: linear-gradient(180deg, rgba(39, 71, 66, 0.97) 0%, rgba(39, 71, 66, 0.8) 70%, rgba(39, 71, 66, 0) 100%);
+  }
+}
+
+/* =====================================================================
+   Helles Design – aktiv, wenn <html class="theme-light"> gesetzt ist.
+   Alle „white“-Utilities (Text, Rahmen, Glasflächen) werden zu Tinte,
+   dunkle Flächen werden hell. Unlayered, damit es Utilities überschreibt.
+   ===================================================================== */
+:root.theme-light {
+  --color-white: #0f1a17;
+  --color-night: #ffffff;
+  --color-muted: #5b7a70;
+  color-scheme: light;
+}
+:root.theme-light,
+:root.theme-light body {
+  background: #ffffff;
+}
+:root.theme-light body {
+  color: #0f1a17;
+  background: linear-gradient(180deg, #e9f6f0 0%, #f7fcfa 38%, #ffffff 70%) fixed;
+}
+:root.theme-light .glass {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(15, 26, 23, 0.09);
+  box-shadow: 0 6px 22px rgba(15, 26, 23, 0.06);
+}
+:root.theme-light .text-glow { color: #12835a; }
+:root.theme-light .text-glow-soft { color: #12835a; }
+:root.theme-light .text-mint\/75 { color: rgba(15, 26, 23, 0.6); }
+:root.theme-light .text-danger { color: #c0392b; }
+:root.theme-light .text-gradient-fade {
+  background: linear-gradient(180deg, rgba(240, 249, 245, 0.97) 0%, rgba(244, 251, 248, 0.85) 70%, rgba(255, 255, 255, 0) 100%);
+}
+:root.theme-light .bottom-fade {
+  background: linear-gradient(0deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.75) 55%, rgba(255, 255, 255, 0) 100%);
+}
+:root.theme-light .sheet-scrim { background: rgba(15, 26, 23, 0.32); }
+:root.theme-light .sheet-panel {
+  background: linear-gradient(180deg, #ffffff 0%, #f1faf6 100%);
+  box-shadow: 0 -8px 40px rgba(15, 26, 23, 0.14), 0 -2px 18px rgba(94, 226, 168, 0.25);
+}
+:root.theme-light .toast-ok { background: rgba(255, 255, 255, 0.97); }
+:root.theme-light .toast-error { background: #fff1ef; }
+:root.theme-light input::placeholder,
+:root.theme-light textarea::placeholder { color: rgba(15, 26, 23, 0.42); }
+:root.theme-light select option { background: #ffffff; color: #0f1a17; }
+:root.theme-light input[type="date"]::-webkit-calendar-picker-indicator,
+:root.theme-light input[type="time"]::-webkit-calendar-picker-indicator,
+:root.theme-light input[type="month"]::-webkit-calendar-picker-indicator { filter: none; }
+/* Orb: helle Kugel mit grünem Rand */
+:root.theme-light #orb-sphere stop:nth-child(1) { stop-color: #ffffff; }
+:root.theme-light #orb-sphere stop:nth-child(2) { stop-color: #eef9f4; }
+:root.theme-light #orb-sphere stop:nth-child(3) { stop-color: #c6eedb; }
+:root.theme-light #orb-rim stop:nth-child(1) { stop-color: #5ee2a8; }
+:root.theme-light #orb-halo stop:nth-child(1) { stop-opacity: 0.35; }
+/* Intro-Flugzeug auf hellem Grund sichtbar machen */
+:root.theme-light .intro-plane { filter: drop-shadow(0 10px 18px rgba(15, 26, 23, 0.18)); }
+:root.theme-light #pl-body stop:nth-child(3) { stop-color: #7fa596; }
+:root.theme-light .btn-primary {
+  background-image: linear-gradient(90deg, #c6f1dd 0%, #78e0b1 100%);
+  filter: drop-shadow(0 8px 12px rgba(46, 170, 118, 0.3));
+}
+:root.theme-light #orb-halo stop:nth-child(2) { stop-color: #5ee2a8; stop-opacity: 0.14; }

@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { tr, useI18n } from '../i18n';
+import { track } from '../lib/analytics';
 import { BackendError } from '../lib/backend';
 import { uid } from '../lib/backend/types';
 import { TODO_DEADLINE } from '../lib/content';
@@ -57,6 +59,7 @@ function errMsg(e: unknown, fallback: string) {
 export function DataProvider({ children }: { children: ReactNode }) {
   const { user, backend } = useAuth();
   const { toast, closeSheet } = useUi();
+  const { lang } = useI18n();
   const [data, setData] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -76,7 +79,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     backend
       .loadUserData(user)
       .then((d) => alive && setData(d))
-      .catch((e) => alive && setLoadError(errMsg(e, 'Deine Daten konnten nicht geladen werden.')))
+      .catch((e) => alive && setLoadError(errMsg(e, tr('Deine Daten konnten nicht geladen werden.'))))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
@@ -111,12 +114,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const steps: Step[] = useMemo(() => {
     if (!data) return [];
     return [
-      { key: 'personal', label: 'Persönliche Angaben', done: personalComplete },
-      { key: 'university', label: 'Wunschhochschule', done: data.profile.selectionConfirmed },
-      { key: 'la', label: 'Learning Agreement', done: !!data.documents.la },
-      { key: 'lang', label: 'Sprachnachweis', done: !!data.documents.lang },
+      { key: 'personal', label: tr('Persönliche Angaben'), done: personalComplete },
+      { key: 'university', label: tr('Wunschhochschule'), done: data.profile.selectionConfirmed },
+      { key: 'la', label: tr('Learning Agreement'), done: !!data.documents.la },
+      { key: 'lang', label: tr('Sprachnachweis'), done: !!data.documents.lang },
     ];
-  }, [data, personalComplete]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, personalComplete, lang]);
 
   const doneCount = steps.filter((s) => s.done).length;
   const nextStep = steps.find((s) => !s.done) ?? null;
@@ -124,12 +128,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const todo: SystemTodo = useMemo(() => {
     const titles: Record<StepKey, string> = {
-      personal: 'Persönliche Angaben ergänzen',
-      university: 'Wunschhochschule bestätigen',
-      la: 'Learning Agreement hochladen',
-      lang: 'Sprachnachweis hochladen',
+      personal: tr('Persönliche Angaben ergänzen'),
+      university: tr('Wunschhochschule bestätigen'),
+      la: tr('Learning Agreement hochladen'),
+      lang: tr('Sprachnachweis hochladen'),
     };
-    if (!nextStep) return { title: 'Alle Unterlagen hinterlegt', stepLabel: 'Sprachnachweis', stepKey: null, done: true, due: TODO_DEADLINE };
+    if (!nextStep) return { title: tr('Alle Unterlagen hinterlegt'), stepLabel: tr('Sprachnachweis'), stepKey: null, done: true, due: TODO_DEADLINE };
     return { title: titles[nextStep.key], stepLabel: nextStep.label, stepKey: nextStep.key, done: false, due: TODO_DEADLINE };
   }, [nextStep]);
 
@@ -138,7 +142,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const ok = await mutate(
         (d) => ({ ...d, profile: { ...d.profile, ...patch } }),
         () => backend!.saveProfile(user!.id, patch),
-        'Deine Änderungen konnten nicht gespeichert werden.',
+        tr('Deine Änderungen konnten nicht gespeichert werden.'),
       );
       if (ok && successMessage) toast(successMessage);
       return ok;
@@ -162,9 +166,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
           await backend!.saveFavorites(user!.id, next);
           if (firstChanged) await backend!.saveProfile(user!.id, { selectionConfirmed: false, confirmedUniversity: null, confirmedAt: null });
         },
-        'Deine Favoriten konnten nicht gespeichert werden.',
+        tr('Deine Favoriten konnten nicht gespeichert werden.'),
       );
-      if (ok && firstChanged) toast('Deine erste Wahl hat sich geändert. Bitte bestätige deine Auswahl erneut.', 'info');
+      if (ok && firstChanged) toast(tr('Deine erste Wahl hat sich geändert. Bitte bestätige deine Auswahl erneut.'), 'info');
       return ok;
     },
     [mutate, backend, user, toast],
@@ -175,15 +179,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const d = dataRef.current;
       if (!d) return false;
       if (d.favorites.length >= MAX_FAVORITES) {
-        toast(`Du kannst höchstens ${MAX_FAVORITES} Favoriten speichern.`, 'error');
+        toast(tr('Du kannst höchstens {max} Favoriten speichern.', { max: MAX_FAVORITES }), 'error');
         return false;
       }
       if (d.favorites.some((f) => f.name.toLowerCase() === fav.name.trim().toLowerCase())) {
-        toast(`${fav.name} ist bereits in deinen Favoriten.`, 'error');
+        toast(tr('{name} ist bereits in deinen Favoriten.', { name: fav.name }), 'error');
         return false;
       }
       const ok = await commitFavorites([...d.favorites, { id: uid(), name: fav.name.trim(), location: fav.location.trim() }]);
-      if (ok) toast(`${fav.name} wurde zu deinen Favoriten hinzugefügt.`);
+      if (ok) {
+        toast(tr('{name} wurde zu deinen Favoriten hinzugefügt.', { name: fav.name }));
+        track('favorite_added', { count: d.favorites.length + 1 });
+      }
       return ok;
     },
     [commitFavorites, toast],
@@ -195,7 +202,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!d) return;
       const fav = d.favorites.find((f) => f.id === id);
       const ok = await commitFavorites(d.favorites.filter((f) => f.id !== id));
-      if (ok && fav) toast(`${fav.name} wurde entfernt.`);
+      if (ok && fav) {
+        toast(tr('{name} wurde entfernt.', { name: fav.name }));
+        track('favorite_removed');
+      }
     },
     [commitFavorites, toast],
   );
@@ -217,11 +227,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const confirmSelection = useCallback(async () => {
     const d = dataRef.current;
     if (!d || !d.favorites.length) {
-      toast('Füge zuerst mindestens eine Hochschule zu deinen Favoriten hinzu.', 'error');
+      toast(tr('Füge zuerst mindestens eine Hochschule zu deinen Favoriten hinzu.'), 'error');
       return false;
     }
     const patch: Partial<Profile> = { selectionConfirmed: true, confirmedUniversity: d.favorites[0].name, confirmedAt: new Date().toISOString() };
-    return mutate((cur) => ({ ...cur, profile: { ...cur.profile, ...patch } }), () => backend!.saveProfile(user!.id, patch), 'Deine Auswahl konnte nicht bestätigt werden.');
+    const ok = await mutate((cur) => ({ ...cur, profile: { ...cur.profile, ...patch } }), () => backend!.saveProfile(user!.id, patch), tr('Deine Auswahl konnte nicht bestätigt werden.'));
+    if (ok) track('selection_confirmed', { favorites: d.favorites.length });
+    return ok;
   }, [mutate, backend, user, toast]);
 
   const saveEvent = useCallback(
@@ -232,22 +244,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
           return { ...d, events: exists ? d.events.map((e) => (e.id === event.id ? event : e)) : [...d.events, event] };
         },
         () => backend!.upsertEvent(user!.id, event),
-        'Der Termin konnte nicht gespeichert werden.',
+        tr('Der Termin konnte nicht gespeichert werden.'),
       ),
     [mutate, backend, user],
   );
 
   const deleteEvent = useCallback(
     async (id: string) =>
-      mutate((d) => ({ ...d, events: d.events.filter((e) => e.id !== id) }), () => backend!.deleteEvent(user!.id, id), 'Der Termin konnte nicht gelöscht werden.'),
+      mutate((d) => ({ ...d, events: d.events.filter((e) => e.id !== id) }), () => backend!.deleteEvent(user!.id, id), tr('Der Termin konnte nicht gelöscht werden.')),
     [mutate, backend, user],
   );
 
   const validateFile = useCallback((file: File) => {
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    if (!isPdf) return 'Bitte lade eine PDF-Datei hoch.';
-    if (file.size > MAX_FILE_SIZE) return 'Die Datei ist größer als 5 MB. Bitte verkleinere sie und versuche es erneut.';
-    if (file.size === 0) return 'Die Datei ist leer.';
+    if (!isPdf) return tr('Bitte lade eine PDF-Datei hoch.');
+    if (file.size > MAX_FILE_SIZE) return tr('Die Datei ist größer als 5 MB. Bitte verkleinere sie und versuche es erneut.');
+    if (file.size === 0) return tr('Die Datei ist leer.');
     return null;
   }, []);
 
@@ -263,9 +275,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       try {
         const record = await backend.uploadDocument(user.id, type, file, d.documents[type]);
         setData((cur) => (cur ? { ...cur, documents: { ...cur.documents, [type]: record } } : cur));
+        track('document_uploaded', { type, replaced: !!d.documents[type] });
         return true;
       } catch (e) {
-        toast(errMsg(e, 'Die Datei konnte nicht hochgeladen werden.'), 'error');
+        toast(errMsg(e, tr('Die Datei konnte nicht hochgeladen werden.')), 'error');
         return false;
       }
     },
@@ -284,7 +297,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           return { ...cur, documents: docs };
         },
         () => backend.removeDocument(user.id, rec),
-        'Das Dokument konnte nicht entfernt werden.',
+        tr('Das Dokument konnte nicht entfernt werden.'),
       );
     },
     [mutate, backend, user],
@@ -297,7 +310,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       try {
         return await backend.getDocumentUrl(user.id, rec);
       } catch (e) {
-        toast(errMsg(e, 'Die Datei konnte nicht geöffnet werden.'), 'error');
+        toast(errMsg(e, tr('Die Datei konnte nicht geöffnet werden.')), 'error');
         return null;
       }
     },

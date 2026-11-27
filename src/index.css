@@ -89,6 +89,35 @@
     color: var(--color-ink);
     filter: drop-shadow(0 8px 12px rgba(94, 226, 168, 0.45));
   }
+  /* Dashboard-Raster nach Layout-Entwurf (mobil einspaltig in sinnvoller Reihenfolge) */
+  .dash-grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stats" "search" "progress" "tiles" "links" "timeline";
+  }
+  .dash-stats { grid-area: stats; }
+  .dash-search { grid-area: search; }
+  .dash-timeline { grid-area: timeline; }
+  .dash-progress { grid-area: progress; }
+  .dash-tiles { grid-area: tiles; }
+  .dash-links { grid-area: links; }
+  @media (min-width: 1024px) {
+    .dash-grid {
+      column-gap: 24px;
+      row-gap: 16px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto auto auto auto 1fr;
+      grid-template-areas:
+        "stats search"
+        "timeline progress"
+        "timeline tiles"
+        "timeline links"
+        "timeline .";
+      align-items: start;
+    }
+    .dash-search { align-self: center; }
+  }
   .text-gradient-fade {
     background: linear-gradient(180deg, rgba(39, 71, 66, 0.97) 0%, rgba(39, 71, 66, 0.8) 70%, rgba(39, 71, 66, 0) 100%);
   }

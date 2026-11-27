@@ -1,7 +1,17 @@
-const MONTHS_SHORT = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
-const MONTHS_LONG = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-// Kurzformen wie im Design („5. Dez.“, „15. Nov.“)
-const MONTHS_DAY = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
+import { getLang, locale, tr } from '../i18n';
+
+const MONTHS = {
+  de: {
+    short: ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'],
+    long: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+  },
+  en: {
+    short: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    long: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  },
+};
+
+const months = () => MONTHS[getLang()];
 
 export function parseISODate(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number);
@@ -23,16 +33,16 @@ export function addDays(iso: string, days: number): string {
   return toISODate(d);
 }
 
-/** „5. Dez.“ */
+/** „5. Dez.“ bzw. „5 Dec“ */
 export function formatDayMonth(iso: string): string {
   const d = parseISODate(iso);
-  return `${d.getDate()}. ${MONTHS_DAY[d.getMonth()]}`;
+  return getLang() === 'en' ? `${d.getDate()} ${months().short[d.getMonth()]}` : `${d.getDate()}. ${months().short[d.getMonth()]}`;
 }
 
-/** „5. Dez. 2026“ */
+/** „5. Dez. 2026“ bzw. „5 Dec 2026“ */
 export function formatDayMonthYear(iso: string): string {
   const d = parseISODate(iso);
-  return `${d.getDate()}. ${MONTHS_DAY[d.getMonth()]} ${d.getFullYear()}`;
+  return `${formatDayMonth(iso)} ${d.getFullYear()}`;
 }
 
 /** „September 2027“ aus „2027-09“ */
@@ -40,27 +50,40 @@ export function formatMonthYear(ym: string): string {
   if (!ym) return '–';
   const [y, m] = ym.split('-').map(Number);
   if (!y || !m) return ym;
-  return `${MONTHS_LONG[m - 1]} ${y}`;
+  return `${months().long[m - 1]} ${y}`;
 }
 
 export function monthShort(monthIndex: number): string {
-  return MONTHS_SHORT[((monthIndex % 12) + 12) % 12];
+  return months().short[((monthIndex % 12) + 12) % 12];
 }
 
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+  const mb = (bytes / (1024 * 1024)).toFixed(1);
+  return `${getLang() === 'de' ? mb.replace('.', ',') : mb} MB`;
 }
 
 export function formatDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('de-DE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 /** Kurzes Semesterlabel für die Dashboard-Kachel („2027/28“). */
 export function semesterShort(semester: string): string {
   const m = semester.match(/(\d{4}(?:\/\d{2})?)/);
   return m ? m[1] : semester || '–';
+}
+
+/** „Wintersemester“ / „Sommersemester“ aus dem gespeicherten Semester-Text. */
+export function semesterKind(semester: string): string {
+  if (semester.startsWith('Winter')) return tr('Wintersemester');
+  if (semester.startsWith('Sommer')) return tr('Sommersemester');
+  return ' ';
+}
+
+/** Gespeicherten Semester-Text („Wintersemester 2027/28“) in der aktuellen Sprache anzeigen. */
+export function semesterLabel(semester: string): string {
+  return semester.replace(/^Wintersemester/, tr('Wintersemester')).replace(/^Sommersemester/, tr('Sommersemester'));
 }

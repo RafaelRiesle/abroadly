@@ -4,6 +4,7 @@
  * - Daten: localStorage (bleibt nach Neuladen erhalten), Dateien: IndexedDB.
  * Die Daten liegen nur in diesem Browser. Für echten Mehrgeräte-Betrieb Supabase konfigurieren.
  */
+import { tr } from '../../i18n';
 import { defaultOfficeEvents } from '../content';
 import type { AgendaEvent, DocRecord, DocType, Favorite, Profile, SessionUser, UserData } from '../types';
 import { BackendError, emptyProfile, uid, type AuthEvent, type Backend, type SignUpInput } from './types';
@@ -50,7 +51,7 @@ function write(key: string, value: unknown, kind: 'local' | 'session' = 'local')
       s.setItem(PREFIX + key, raw);
       return;
     } catch {
-      throw new BackendError('Der Speicher deines Browsers ist voll oder gesperrt. Bitte gib Speicherplatz frei.');
+      throw new BackendError(tr('Der Speicher deines Browsers ist voll oder gesperrt. Bitte gib Speicherplatz frei.'));
     }
   }
   memory.set(kind + key, raw);
@@ -77,7 +78,7 @@ function fromB64(b64: string): Uint8Array {
 }
 
 async function hashPassword(password: string, salt: Uint8Array): Promise<string> {
-  if (!crypto?.subtle) throw new BackendError('Sichere Anmeldung benötigt eine HTTPS-Verbindung.');
+  if (!crypto?.subtle) throw new BackendError(tr('Sichere Anmeldung benötigt eine HTTPS-Verbindung.'));
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', salt: salt as BufferSource, iterations: 210_000, hash: 'SHA-256' },
@@ -119,7 +120,7 @@ async function putFile(path: string, blob: Blob) {
     const tx = db.transaction('files', 'readwrite');
     tx.objectStore('files').put(blob, path);
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(new BackendError('Die Datei konnte nicht gespeichert werden.'));
+    tx.onerror = () => reject(new BackendError(tr('Die Datei konnte nicht gespeichert werden.')));
   });
 }
 async function getFile(path: string): Promise<Blob | null> {
@@ -132,6 +133,24 @@ async function getFile(path: string): Promise<Blob | null> {
     req.onerror = () => resolve(null);
   });
 }
+async function deleteFilesWithPrefix(prefix: string) {
+  for (const key of [...memoryFiles.keys()]) if (key.startsWith(prefix)) memoryFiles.delete(key);
+  const db = await openDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    const tx = db.transaction('files', 'readwrite');
+    const req = tx.objectStore('files').openCursor();
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      if (String(cursor.key).startsWith(prefix)) cursor.delete();
+      cursor.continue();
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  });
+}
+
 async function deleteFile(path: string) {
   const db = await openDb();
   if (!db) {
@@ -198,7 +217,7 @@ export class LocalBackend implements Backend {
   async signUp(input: SignUpInput, remember: boolean) {
     const email = input.email.trim().toLowerCase();
     const accounts = this.accounts();
-    if (accounts[email]) throw new BackendError('Zu dieser E-Mail-Adresse besteht bereits ein Konto. Melde dich an oder setze dein Passwort zurück.', 'user_exists');
+    if (accounts[email]) throw new BackendError(tr('Zu dieser E-Mail-Adresse besteht bereits ein Konto. Melde dich an oder setze dein Passwort zurück.'), 'user_exists');
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const hash = await hashPassword(input.password, salt);
     const account: Account = { id: uid(), email, salt: toB64(salt), hash, createdAt: new Date().toISOString() };
@@ -227,7 +246,7 @@ export class LocalBackend implements Backend {
     const hash = await hashPassword(password, acc ? fromB64(acc.salt) : new Uint8Array(16));
     if (!acc || !timingSafeEqual(hash, acc.hash)) {
       await delay(350);
-      throw new BackendError('E-Mail-Adresse oder Passwort ist nicht korrekt.', 'invalid_credentials');
+      throw new BackendError(tr('E-Mail-Adresse oder Passwort ist nicht korrekt.'), 'invalid_credentials');
     }
     const user = { id: acc.id, email: acc.email };
     this.setSession(user, remember);
@@ -245,14 +264,14 @@ export class LocalBackend implements Backend {
     // Ein rein browserlokales Konto besitzt keinen Mailserver. Keine Schein-Erfolgsmeldung.
     void email;
     throw new BackendError(
-      'Im Demo-Modus kann Abroadly keine Passwort-E-Mail verschicken. Bitte verbinde die App mit Supabase und veröffentliche einen neuen Netlify-Build.',
+      tr('Im Demo-Modus kann Abroadly keine Passwort-E-Mail verschicken. Bitte verbinde die App mit Supabase und veröffentliche einen neuen Netlify-Build.'),
       'email_unavailable',
     );
   }
 
   async updatePassword(newPassword: string) {
     const user = await this.getSession();
-    if (!user) throw new BackendError('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.');
+    if (!user) throw new BackendError(tr('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.'));
     const accounts = this.accounts();
     const acc = accounts[user.email];
     const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -260,6 +279,35 @@ export class LocalBackend implements Backend {
     acc.hash = await hashPassword(newPassword, salt);
     write('accounts', accounts);
     this.emit('USER_UPDATED', user);
+  }
+
+  /** Prüft das Passwort des angemeldeten Kontos. */
+  private async verify(password: string): Promise<Account> {
+    const user = await this.getSession();
+    if (!user) throw new BackendError(tr('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.'));
+    const acc = this.accounts()[user.email.toLowerCase()];
+    if (!acc) throw new BackendError(tr('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.'));
+    const hash = await hashPassword(password, fromB64(acc.salt));
+    if (!timingSafeEqual(hash, acc.hash)) {
+      await delay(350);
+      throw new BackendError(tr('Das aktuelle Passwort ist nicht korrekt.'), 'invalid_credentials');
+    }
+    return acc;
+  }
+
+  async changePassword(currentPassword: string, newPassword: string) {
+    await this.verify(currentPassword);
+    await this.updatePassword(newPassword);
+  }
+
+  async deleteAccount(password: string) {
+    const acc = await this.verify(password);
+    await deleteFilesWithPrefix(acc.id + '/');
+    remove('data.' + acc.id);
+    const accounts = this.accounts();
+    delete accounts[acc.email];
+    write('accounts', accounts);
+    await this.signOut();
   }
 
   private data(userId: string, email = ''): UserData {
@@ -320,7 +368,7 @@ export class LocalBackend implements Backend {
 
   async getDocumentUrl(_userId: string, record: DocRecord) {
     const blob = await getFile(record.path);
-    if (!blob) throw new BackendError('Die Datei ist in diesem Browser nicht mehr verfügbar.');
+    if (!blob) throw new BackendError(tr('Die Datei ist in diesem Browser nicht mehr verfügbar.'));
     return URL.createObjectURL(blob);
   }
 }

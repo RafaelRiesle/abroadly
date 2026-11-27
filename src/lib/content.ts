@@ -1,4 +1,5 @@
 import type { IconName } from '../components/Icon';
+import { tr } from '../i18n';
 import type { AgendaEvent } from './types';
 
 /** Texte der Info-Sheets – wörtlich aus dem Figma-Design übernommen. */
@@ -27,7 +28,7 @@ export const INFO_TEXTS = {
     title: 'Dein Fortschritt',
     body: [
       'Vier Etappen bringen dich zum Abflug: Persönliche Angaben, Wunschhochschule, Learning Agreement und Sprachnachweis.',
-      'Mit „Weiter arbeiten“ springst du direkt zur nächsten Etappe.',
+      'Tippe auf eine Etappe, um direkt dort weiterzuarbeiten.',
     ],
     button: 'Verstanden',
   },
@@ -45,6 +46,9 @@ export const INFO_TEXTS = {
     body: [
       'Abroadly verarbeitet die Angaben aus deinem Konto (Name, Matrikelnummer, E-Mail-Adresse), deine Favoriten, Termine und hochgeladenen Dokumente ausschließlich, um dich durch die Bewerbung für dein Auslandssemester zu führen.',
       'Passwörter werden nie im Klartext gespeichert. Deine Daten sind nur für dich sichtbar und werden nicht an Dritte weitergegeben.',
+      'Cookies & lokaler Speicher: Notwendige Einträge speichern deine Anmeldung, die gewählte Sprache und deine Cookie-Auswahl. Sie sind für den Betrieb erforderlich.',
+      'Analyse: Nur wenn du zustimmst, nutzen wir PostHog (Server in der EU), um anonymisierte Nutzungsstatistiken zu erheben – z. B. welche Seiten aufgerufen werden. Dabei werden keine Namen, E-Mail-Adressen oder Dokumentinhalte übertragen. Deine Einwilligung kannst du jederzeit im Profil unter „Cookie-Einstellungen“ widerrufen.',
+      'Du kannst deine Daten im Profil herunterladen und dein Konto dort jederzeit vollständig löschen.',
       'Die vollständigen Datenschutzhinweise deiner Hochschule werden hier ergänzt.',
     ],
   },
@@ -70,6 +74,7 @@ export const INFO_TILES: InfoTile[] = [
   { key: 'wohnen', title: 'Wohnen', subtitle: 'Unterkunft am Studienort finden', icon: 'home', target: { route: 'wohnen' } },
   { key: 'bewerbung', title: 'Bewerbung', subtitle: 'Schritte und Unterlagen', icon: 'file', target: { info: 'bewerbung' } },
   { key: 'anerkennung', title: 'Anerkennung', subtitle: 'Leistungen im Ausland anrechnen', icon: 'badge', target: { info: 'anerkennung' } },
+  { key: 'vorlagen', title: 'Vorlagen', subtitle: 'Muster & Anleitungen zum Herunterladen', icon: 'download', target: { route: 'vorlagen' } },
   { key: 'kontakt', title: 'Kontakt', subtitle: 'Deine Anlaufstellen auf einen Blick', icon: 'mail', target: { info: 'kontakt' } },
   { key: 'ankunft', title: 'Ankunft', subtitle: 'Die ersten Tage vorbereiten', icon: 'pin', target: { info: 'ankunft' } },
   { key: 'anmeldung', title: 'Anmeldung', subtitle: 'Bei der Stadt anmelden', icon: 'file', target: { info: 'anmeldung' } },
@@ -210,7 +215,7 @@ export const REMINDER_OPTIONS = [
 ] as const;
 
 export function reminderLabel(value: string): string {
-  return REMINDER_OPTIONS.find((o) => o.value === value)?.label ?? 'Keine';
+  return tr(REMINDER_OPTIONS.find((o) => o.value === value)?.label ?? 'Keine');
 }
 
 export const HOUSING_CHECKLIST = [

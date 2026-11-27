@@ -14,11 +14,23 @@ npm run build             # Produktions-Build nach dist/
 
 Ohne `.env` startet die App im **Demo-Modus**: Konten (Passwort-Hash per PBKDF2) und Daten werden in `localStorage`, Dateien in `IndexedDB` dieses Browsers gespeichert. Mit Supabase-Zugangsdaten werden alle Daten zentral und geräteübergreifend gespeichert.
 
+## PostHog-Analyse einrichten (EU)
+
+1. In PostHog (EU-Cloud) unter **Project settings → Project API key** den Key kopieren (beginnt mit `phc_`).
+2. Lokal in `.env` bzw. in **Netlify → Site configuration → Environment variables** setzen:
+   ```
+   VITE_POSTHOG_KEY=phc_...
+   VITE_POSTHOG_HOST=https://eu.i.posthog.com   # optional, Standard
+   ```
+   Danach **neu bauen/deployen** (Vite liest die Werte beim Build).
+3. PostHog wird **erst nach Zustimmung im Cookie-Banner** geladen. Ohne Zustimmung oder nach Widerruf (Profil → Cookie-Einstellungen) werden keine Daten gesendet und PostHog-Cookies/-Speicher entfernt.
+4. Erfasst werden Seitenaufrufe (Routenname) und Ereignisse wie `sign_up`, `login`, `logout`, `search`, `search_result_selected`, `favorite_added`, `selection_confirmed`, `document_uploaded`, `event_created`, `template_downloaded`, `language_changed`, `password_changed`, `account_deleted`. Personen werden nur mit der internen Konto-ID verknüpft – keine Namen/E-Mails; Klick-Texte werden maskiert, Session-Recording ist aus.
+
 ## Supabase einrichten (ca. 10 Minuten)
 
 1. Auf <https://supabase.com> ein Projekt anlegen (Region z. B. Frankfurt).
 2. **SQL Editor** → Inhalt von `supabase/schema.sql` einfügen → *Run*.
-   Legt die Tabellen `profiles`, `favorites`, `documents`, `events` mit Row Level Security, die Trigger (Profil + Standardtermine bei Registrierung) und den privaten Storage-Bucket `documents` (nur PDF, max. 5 MB) an.
+   Legt die Tabellen `profiles`, `favorites`, `documents`, `events` mit Row Level Security, die Trigger (Profil + Standardtermine bei Registrierung), den privaten Storage-Bucket `documents` (nur PDF, max. 5 MB) und die Funktion `delete_own_account()` (für „Konto löschen“) an. **Bestehende Projekte:** Skript erneut ausführen, damit das Löschen des Kontos funktioniert.
 3. **Project Settings → API**: `Project URL` und `anon public` Key in `.env` eintragen:
    ```
    VITE_SUPABASE_URL=https://xxxx.supabase.co
@@ -57,6 +69,11 @@ Ohne `.env` startet die App im **Demo-Modus**: Konten (Passwort-Hash per PBKDF2)
 
 | Bereich | Funktionen |
 | --- | --- |
+| Dashboard-Layout | Kopfzeile „Abroadly – Your Semester Abroad, Simplified.“ mit „?“ (Hilfe) und Profil; links Geplantes Semester/Favoriten und Bewerbungszeitstrahl, rechts Suchfeld, Fortschritt, Meine Unterlagen/Vorlagen, Q&A und **Wissen & Material** (ehemals „Info“) |
+| Suche | Globale Suche über Seiten, Wissen & Material, Q&A, Vorlagen, Unterlagen, Etappen, eigene Termine und Favoriten (Tastatur: ↑ ↓ Enter Esc) |
+| Sprachen | Deutsch und Englisch, umschaltbar auf der Login-Seite und im Profil (wird gespeichert); Texte in `src/i18n/en.ts`, Vollständigkeit prüfen mit `npm run i18n:check` |
+| Cookies & Analyse | Cookie-Banner (Alle akzeptieren / Nur notwendige / Einstellungen), jederzeit änderbar; PostHog nur nach Einwilligung |
+| Konto | Persönliche Daten bearbeiten, Passwort ändern (mit aktuellem Passwort), Daten als JSON herunterladen, Abmelden, Konto endgültig löschen (mit Passwortbestätigung; löscht Daten und Dateien) |
 | Login / Registrierung | Validierung (Pflichtfelder, E-Mail, Passwort ≥ 12 Zeichen mit Groß-/Kleinbuchstaben + Zahl, Abgleich), „Angemeldet bleiben“ (dauerhaft vs. nur Tab), Passwort anzeigen, Fehlermeldungen, E-Mail-Bestätigung |
 | Passwort zurücksetzen | Link anfordern, neues Passwort über den Link festlegen (`#passwort-neu`) |
 | Intro | Flugzeug-Animation nach dem Login (überspringbar, respektiert „Bewegung reduzieren“) |
@@ -65,7 +82,7 @@ Ohne `.env` startet die App im **Demo-Modus**: Konten (Passwort-Hash per PBKDF2)
 | Unterlagen | Echte PDF-Uploads (Drag & Drop oder Auswahl, max. 5 MB), Ersetzen, Entfernen, Öffnen, Sperrlogik (LA erst nach Bestätigung, Sprachnachweis erst nach LA), „Bewerbung prüfen“ |
 | Termine | Termin anlegen, bearbeiten, löschen; To-dos erledigen; Validierung (Pflichtfelder, Ende nach Beginn) |
 | Infos / Stipendien / Wohnen / Q&A / Vorlagen | Alle Kacheln mit Inhalt, Q&A-Suche + Akkordeon, Wohnen-Checkliste (gespeichert), Vorlagen als CSV zum Herunterladen |
-| Einstellungen | Benachrichtigungs-Schalter (gespeichert), Abmelden |
+| Einstellungen (Profil) | Sprache, Benachrichtigungs-Schalter (gespeichert), Cookie-Einstellungen, Datenschutz, Impressum |
 
 Geschützte Seiten sind nur angemeldet erreichbar; die Anmeldung bleibt nach dem Neuladen bestehen.
 
@@ -73,10 +90,12 @@ Geschützte Seiten sind nur angemeldet erreichbar; die Anmeldung bleibt nach dem
 
 ```
 src/
-  components/   Icon (Figma-Icons), ui (Buttons, Felder, Chips …), Sheet, Layout (TopBar, Orb), Plane
-  lib/          router (Hash-Routing), content (Texte aus Figma), validation, format, types
+  components/   Icon (Figma-Icons), ui (Buttons, Felder, Chips …), Sheet, Layout (TopBar, Orb), Plane, GlobalSearch, CookieBanner
+  i18n/         tr()/useI18n() und englische Übersetzungen (Schlüssel = deutscher Text)
+  lib/          router (Hash-Routing), content (Texte aus Figma), search, analytics (PostHog), validation, format, types
   lib/backend/  Backend-Schnittstelle · supabase.ts · local.ts (Demo-Modus)
-  state/        auth, data (Benutzerdaten + Fortschrittslogik), ui (Sheets, Toasts), actions
+  state/        auth, data (Benutzerdaten + Fortschrittslogik), consent (Cookie-Einwilligung), ui (Sheets, Toasts), actions
+scripts/        i18n-check.mjs (prüft fehlende Übersetzungen)
   sheets/       alle Bottom Sheets / Dialoge
   screens/      Auth, Intro, Dashboard, Profile, Documents, EventForm, InfoPages
 supabase/schema.sql

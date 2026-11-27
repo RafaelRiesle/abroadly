@@ -42,6 +42,7 @@ export function parseHash(hash: string): Route {
   if (!raw || raw.includes('=')) return { name: 'start', raw: '' };
   if ((KNOWN as string[]).includes(raw)) return { name: raw as RouteName, raw };
   if (raw.startsWith('termin-')) return { name: 'termin', param: raw.slice('termin-'.length), raw };
+  if (raw.startsWith('qa-')) return { name: 'qa', param: raw.slice('qa-'.length), raw };
   return { name: 'start', raw };
 }
 

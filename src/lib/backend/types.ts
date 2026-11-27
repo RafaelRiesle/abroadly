@@ -20,6 +20,10 @@ export interface Backend {
   signOut(): Promise<void>;
   requestPasswordReset(email: string): Promise<void>;
   updatePassword(newPassword: string): Promise<void>;
+  /** Prüft das aktuelle Passwort und setzt ein neues (Profil → Passwort ändern). */
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
+  /** Löscht Konto, alle Daten und Dateien endgültig (nach Passwortprüfung) und meldet ab. */
+  deleteAccount(password: string): Promise<void>;
 
   loadUserData(user: SessionUser): Promise<UserData>;
   saveProfile(userId: string, patch: Partial<Profile>): Promise<void>;
